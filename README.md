@@ -1,0 +1,177 @@
+# 数据中心数字孪生与 SDN 东西向安全及弹性运维系统
+
+> **2027年第十届中国大学生工程实践与创新能力大赛 · 工程场景数字化赛项**
+>
+> 面向高密智算中心场景的 **10 Hz 网-热-空三域耦合数字孪生运维平台**：打通 **SDN 流表（OpenFlow 1.3）**、**DCIM 42U 物理空间** 与 **机柜热力学能耗（PUE）**，支持 **PC 3D 大屏 (`/twin`) + iPad 扫码手持端 (`/pad`)** 毫秒级同步与 **Python 仿真 / Ubuntu Mininet+OVS 真机** 一键热切换。
+
+---
+
+## 核心亮点与工程定位
+
+相比传统商用数据中心网络控制器（如华为 CloudFabric / 思科 ACI）仅聚焦纯网络层可达性与端口监控，本系统针对工程一线三大痛点进行闭环设计：
+
+1. **网-热-空三域耦合的快慢双闭环调控**
+   - **网络快环（秒级/毫秒级止血）**：DDoS 洪泛触发 OpenFlow `Meter` 自适应限流；`Spine-1` 断链触发 `OFPGT_FF` 毫秒级倒换至 `Spine-2`（OVS 实测规则下发 `24.4 ms`）。
+   - **热力慢环（靶向卸压与能效保护）**：引入局部热点空调过制冷惩罚模型（CRAC Hotspot Penalty）；当受攻机柜出风温度逼近 `33.8°C` 红线时，自动将流量牵引至低温清洗机柜 `Rack-B3 (32.1°C)`，避免单纯本地限流导致的持续热堆积与 PUE 恶化。
+2. **端口级零误伤东西向微隔离**
+   - 针对内网横向扫描（East-West Scan），直接在 `Leaf` 接入交换机对应物理端口下发 `prio=400` 定向 `DROP` 流表，**100% 阻断失陷主机横向探测，同时同机柜邻近业务主机 0.00% 丢包零误伤**。
+3. **双端协同 + 双引擎热切换 + 全离线运行**
+   - **双端协同**：支持中英双语切换、物理机房 / 逻辑拓扑 / 热力能耗三视图同步、大屏生成离线二维码，iPad/手机扫码即连 `/pad` 并自动关闭弹窗；支持 `Auto-Pilot` 自动闭环与 4 步手动演示模式互斥切换。
+   - **双引擎热切换**：无需重启服务即可在 `Python 仿真引擎` 与 `Ubuntu VM Mininet + OpenFlow 1.3` 真机引擎之间一键切换。
+   - **零外网依赖**：前端构建产物与本地二维码/ECharts/Three.js 全部本地化，支持比赛现场无外网局域网离线演示。
+
+---
+
+## 实机界面与消融实验效果
+
+| 3D 物理机房与 DDoS 闭环处置 (`/twin`) | 3D 热力能耗与局部热点视图 (`Thermal / PUE`) |
+| :---: | :---: |
+| ![3D 物理机房 DDoS 处置](docs/app_screenshots/01_twin_physical_ddos.png) | ![3D 热力能耗与局部热点](docs/app_screenshots/02_twin_thermal_hotspot.png) |
+| **42U 机柜 U 位透视与 OpenFlow 1.3 流表** | **iPad 现场手持控制端 (`/pad`)** |
+| ![42U 机柜与 OpenFlow 流表](docs/app_screenshots/03_twin_42u_micro_seg.png) | ![iPad 现场控制端](docs/app_screenshots/04_pad_field_console.png) |
+
+### 60 秒三方案消融实验对比（无策略 vs 纯网络 Meter 限速 vs 网-热快慢双闭环）
+
+| 丢包率与端到端时延对比 | 机柜出风温与 PUE 能效对比 |
+| :---: | :---: |
+| ![丢包与时延消融对比](docs/charts/ablation_loss_latency.png) | ![温度与 PUE 消融对比](docs/charts/ablation_thermal_pue.png) |
+
+---
+
+## 系统架构与技术栈
+
+```mermaid
+flowchart LR
+    subgraph Client["双端协同交互层 (React + Three.js + ECharts)"]
+        TWIN["PC 3D 大屏 (/twin)<br/>物理/拓扑/热力三视图 + 42U 流表"]
+        PAD["iPad 现场端 (/pad)<br/>扫码直连 + 工况注入 + Auto-Pilot"]
+    end
+
+    subgraph Gateway["实时网关层 (FastAPI + WebSocket 10 Hz)"]
+        WS["dcn-twin/1.0 协议广播<br/>state / flows / alert / ui_sync"]
+        SWITCH["双引擎热切换器<br/>SimEngine <-> MininetEngine"]
+    end
+
+    subgraph DataPlane["可切换数据平面"]
+        SIM["内置 Python 仿真引擎<br/>网-热稳态求解 + CRAC PUE 模型"]
+        VM["Ubuntu VM (Mininet + OVS)<br/>OpenFlow 1.3 + iperf3/ping 实测"]
+    end
+
+    TWIN <-->|"WebSocket / HTTP"| WS
+    PAD <-->|"WebSocket / HTTP"| WS
+    WS <--> SWITCH
+    SWITCH <--> SIM
+    SWITCH <-->|"HTTP :8090"| VM
+```
+
+| 层级 | 核心技术 | 说明 |
+| :--- | :--- | :--- |
+| **前端孪生与遥控** | React 18, TypeScript, Three.js / R3F, ECharts, Tailwind CSS, Vite | `frontend/`，10 Hz 遥测渲染、自由相机与拖拽防误触、离线二维码生成 |
+| **后端实时网关** | Python 3.11+, FastAPI, Uvicorn, Pydantic v2, WebSockets | `digital-twin/backend/`，`dcn-twin/1.0` 协议、10 Hz 步进广播、跨端 `ui_sync` |
+| **真机数据平面** | Ubuntu 24.04 LTS, Mininet, Open vSwitch (`OpenFlow 1.3`), `iperf3` | `mininet/`，`2 Spine + 4 Leaf + 8 Host + Scrubber + Border` 真实流表下发 |
+
+---
+
+## 快速启动指南
+
+### 环境前置条件
+
+- **Python 3.11+**（需包含 `venv` 与 `pip`）
+- **Node.js 18+**（推荐同时安装 `pnpm`，未安装时将自动回退 `npm`）
+
+### Windows 一键启动
+
+1. **直接双击**仓库根目录下的 [`start.bat`](start.bat)，或在终端执行：
+   ```powershell
+   .\start.bat
+   ```
+   也支持通过 PowerShell 传入参数（如自动打开浏览器或指定 Mininet 虚拟机地址）：
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\start.ps1 -OpenBrowser
+   powershell -ExecutionPolicy Bypass -File .\start.ps1 -MininetUrl http://192.168.14.128:8090
+   ```
+2. 脚本会自动完成以下工作：
+   - 检查并在需要时自动创建 `backend\.venv`，安装 `backend\requirements.txt`；
+   - 检查并在需要时自动安装 `frontend\node_modules`；
+   - 同时拉起 FastAPI 后端（`0.0.0.0:8000`）与 Vite 3D 前端（`0.0.0.0:5173`），并自动打印本机局域网 IPv4 地址。
+3. **局域网 iPad / 手机访问放行（Windows 防火墙仅需执行一次）**：
+   以管理员身份打开 PowerShell 执行：
+   ```powershell
+   New-NetFirewallRule -DisplayName "DCN Twin 5173" -Direction Inbound -Protocol TCP -LocalPort 5173 -Action Allow -Profile Private
+   ```
+
+### macOS / Linux 一键启动
+
+首次运行前准备依赖（仅需一次）：
+
+```bash
+python3 -m venv backend/.venv
+backend/.venv/bin/pip install -r backend/requirements.txt
+cd frontend && pnpm install && cd ..
+```
+
+随后在仓库根目录一键启动：
+
+```bash
+./start.sh
+```
+
+### 访问入口
+
+- **PC 3D 孪生大屏**：`http://localhost:5173/twin`
+- **iPad / 手机控制端**：`http://<本机局域网IP>:5173/pad`（或点击大屏右上角 **扫码控制** 用手机/iPad 扫码直连）
+- **后端健康检查与接口文档**：`http://localhost:8000/api/health`、`http://localhost:8000/docs`
+
+---
+
+## 可选：对接 Ubuntu 虚拟机真实 Mininet + OpenFlow 1.3
+
+默认启动即运行内置 `Python 仿真引擎`，无需虚拟机即可完整演示全流程。如需演示真实 Linux 网络命名空间与 OVS 流表下发：
+
+1. 在 Ubuntu VM 中按 [`mininet/README.md`](mininet/README.md) 安装 `mininet`、`openvswitch-switch`、`iperf3`、`hping3`；
+2. 在 VM 内启动 `sudo python3 mininet/vm_sdn_agent.py`（默认监听 `:8090`）；
+3. 宿主机通过环境变量 `MININET_AGENT_URL=http://<VM_IP>:8090`（或 Windows `-MininetUrl` 参数）启动，随后在大屏右上角点击引擎切换即可热切换至 `Mininet + OpenFlow 1.3`。
+
+---
+
+## 核心实测与消融数据摘要
+
+### 1. Ubuntu VM Mininet + OpenFlow 1.3 实测结果（详情见 [`docs/mininet_benchmark.md`](docs/mininet_benchmark.md)）
+
+| 测试场景 | 故障注入后基线 | 策略生效后实测 | 关键验证结论 |
+| :--- | :--- | :--- | :--- |
+| **DDoS 流量洪泛 (`10G`)** | 丢包 `66.7%` / RTT `44.55 ms` | 丢包 **`0.0%`** / RTT **`3.67 ms`** | OpenFlow 流表牵引至 `Rack-B3` 清洗机柜，业务零丢包恢复 |
+| **东西向横向扫描 (`h3→h5`)** | 探测包可通 | `h3→h5` 阻断 **`100%`** / `h1→h4` 丢包 **`0.0%`** | 精准端口级微隔离，同机柜对照业务零误伤 |
+| **Spine-1 核心断链** | 断链期间丢包 `100.0%` | 重路由后丢包 **`0.0%`** / 规则下发 **`24.4 ms`** | 动态切换 `Spine-2` 备份路径，亚秒级恢复转发 |
+
+### 2. 60 秒三方案消融对比（详情见 [`docs/ablation_experiment.md`](docs/ablation_experiment.md)）
+
+| 对比方案 | 稳态丢包率 | 受攻机柜出风温 (`Rack-A2`) | 机房能效比 (`PUE`) |
+| :--- | :---: | :---: | :---: |
+| **无策略基线** | `84.35%` | `34.80°C`（严重过热） | `1.37+` |
+| **纯网络 Meter 限速** | `3.23%` | `34.20°C`（仍超 `33.8°C` 红线） | `1.33` |
+| **快慢双闭环（本系统）** | **`0.00%`** | **`32.30°C`**（回落安全区） | **`1.25`**（功耗直降 `43.8%`） |
+
+---
+
+## 项目目录结构与文档索引
+
+```text
+.
+├── start.sh                       # macOS / Linux 一键启动脚本
+├── start.bat                      # Windows 双击一键启动入口（纯 ASCII）
+├── start.ps1                      # Windows PowerShell 引导与双进程守护脚本
+├── README.md                      # 项目总览与快速启动文档
+├── frontend/                      # React + Three.js + ECharts 3D 数字孪生与 iPad 控制端
+├── digital-twin/backend/          # FastAPI + WebSocket 10 Hz 实时网关与双引擎核心
+├── backend/                       # 独立 Python venv 与依赖清单 (requirements.txt)
+├── mininet/                       # Ubuntu VM Mininet + OpenFlow 1.3 拓扑与 vm_sdn_agent.py
+├── docs/                          # 通信协议、Mininet 实测、消融实验、评委 Q&A 与讲稿
+└── assets/                        # 工业级 DCIM/SDN 参考图与视觉资产
+```
+
+- 通信协议规范：[`docs/protocol.md`](docs/protocol.md) / [`digital-twin/protocol.md`](digital-twin/protocol.md)
+- Mininet 真机实测记录：[`docs/mininet_benchmark.md`](docs/mininet_benchmark.md)
+- 60 秒消融实验报告：[`docs/ablation_experiment.md`](docs/ablation_experiment.md)
+- 评委高频拷问与答辩库：[`docs/judge_qa_and_audit.md`](docs/judge_qa_and_audit.md)
+- 团队作战手册与答辩全案：[`团队作战手册.md`](团队作战手册.md)、[`docs/校赛答辩PPT大纲与6分钟讲稿.md`](docs/校赛答辩PPT大纲与6分钟讲稿.md)

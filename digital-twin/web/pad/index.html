@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>运维控制端 · 现场体验</title>
+<link rel="stylesheet" href="/shared/base.css">
+<style>
+  body { padding: 12px 12px 28px; }
+  .sect { margin-bottom: 14px; }
+  .sect h2 { font-size: 11px; color: var(--muted); letter-spacing: 1.2px; margin: 0 0 8px; text-transform: uppercase; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btns.one { grid-template-columns: 1fr; }
+  button { padding: 15px 10px; font-size: 15px; min-height: 54px; }
+  button small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+  .slider { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 12px; }
+  .slider .lab { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 10px; }
+  .slider .lab b { font-variant-numeric: tabular-nums; color: #9fd0ea; font-size: 15px; }
+  input[type=range] { height: 30px; }
+  .readout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .readout .kpi { padding: 8px 10px; }
+  .readout .kpi .v { font-size: 20px; }
+  .cmp { display: none; background: var(--panel); border: 1px solid #356985; border-radius: 6px; padding: 12px; }
+  .cmp.show { display: block; }
+  .cmp table { font-size: 12px; }
+  .cmp td.old { color: #b07a7a; }
+  .cmp td.new { color: #7fc79f; font-weight: 600; }
+  .toast {
+    position: fixed; left: 12px; right: 12px; bottom: 14px; padding: 12px 14px;
+    background: #24303c; border: 1px solid var(--line); border-radius: 6px;
+    font-size: 13px; opacity: 0; transform: translateY(12px); transition: .18s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: none; }
+  .toast.err { border-color: #7d3832; color: #f0b3ab; }
+  .alertbar {
+    display: none; background: #3a2320; border-left: 3px solid var(--bad);
+    border-radius: 4px; padding: 9px 12px; font-size: 12.5px; margin-bottom: 12px;
+  }
+  .alertbar.show { display: block; }
+  .alertbar b { color: #f0b3ab; font-weight: 600; }
+</style>
+</head>
+<body>
+<header style="padding-bottom:10px;margin-bottom:12px">
+  <h1 style="font-size:15px">现场运维控制端</h1>
+  <span class="sub"><span class="dot" id="dot"></span> <span id="linktxt">连接中</span></span>
+</header>
+
+<div class="readout" style="margin-bottom:14px">
+  <div class="kpi" id="l-box"><div class="v" id="l-loss">--</div><div class="l">丢包 %</div></div>
+  <div class="kpi"><div class="v" id="l-rtt">--</div><div class="l">时延 ms</div></div>
+  <div class="kpi"><div class="v" id="l-tput">--</div><div class="l">吞吐 Gbps</div></div>
+</div>
+
+<div class="alertbar" id="alertbar"></div>
+
+<div class="sect">
+  <h2>① 故障 / 攻击注入</h2>
+  <div class="slider" style="margin-bottom:10px">
+    <div class="lab"><span>攻击强度</span><b><span id="atk-val">8.0</span> Gbps</b></div>
+    <input id="atk" type="range" min="0.5" max="20" step="0.5" value="8">
+  </div>
+  <div class="btns">
+    <button class="danger" id="btn-ddos">注入 DDoS 洪泛<small>目标 Rack-A2 / 18U</small></button>
+    <button class="danger" id="btn-scan">模拟失陷主机扫描<small>host3 横向探测</small></button>
+    <button class="danger" id="btn-link">切断 Spine-1 链路<small>4 条 leaf→spine1</small></button>
+    <button id="btn-reset">复位全部工况<small>清空策略与告警</small></button>
+  </div>
+</div>
+
+<div class="sect">
+  <h2>② 运维策略调控</h2>
+  <div class="slider" style="margin-bottom:10px">
+    <div class="lab"><span>OpenFlow Meter 限速阈值</span><b><span id="meter-val">2.0</span> Gbps</b></div>
+    <input id="meter" type="range" min="0.5" max="10" step="0.5" value="2">
+  </div>
+  <div class="btns">
+    <button class="ok" id="btn-meter">下发限速流表<small>meter-1 @ Rack-A2</small></button>
+    <button class="primary" id="btn-scrub">一键牵引至清洗机柜<small>Rack-B3 Scrubber</small></button>
+    <button class="primary" id="btn-isolate">异常定位与一键微隔离<small>DROP s2-eth3</small></button>
+    <button class="primary" id="btn-reroute">启用 SDN 动态重路由<small>ECMP → Spine-2</small></button>
+  </div>
+</div>
+
+<div class="cmp" id="cmp">
+  <h2 style="margin-bottom:8px">③ 处置成效对比</h2>
+  <table>
+    <thead><tr><th>指标</th><th class="num">传统运维</th><th class="num">本系统</th></tr></thead>
+    <tbody>
+      <tr><td>故障定位</td><td class="num old">人工翻表 180–300 s</td><td class="num new">0.8 s（U 位直出）</td></tr>
+      <tr><td>策略下发</td><td class="num old">逐台 CLI 40 s+</td><td class="num new">单条流表 &lt; 1 s</td></tr>
+      <tr><td>处置后丢包</td><td class="num old" id="cmp-old">--</td><td class="num new" id="cmp-new">--</td></tr>
+      <tr><td>业务恢复</td><td class="num old">分钟级</td><td class="num new" id="cmp-recover">秒级</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/shared/client.js"></script>
+<script>
+const { TwinClient, fmt } = window.DCN;
+const $ = (id) => document.getElementById(id);
+let peakLoss = 0, lastState = null;
+
+const client = new TwinClient({
+  onStatus(s) {
+    $('dot').className = 'dot ' + s;
+    $('linktxt').textContent = { online: '已连接', offline: '已断开 · 自动重连', connecting: '连接中' }[s] || s;
+  },
+  onState(s) {
+    lastState = s;
+    $('l-loss').textContent = fmt(s.fabric.loss_pct, 2);
+    $('l-rtt').textContent = fmt(s.fabric.avg_rtt_ms, 2);
+    $('l-tput').textContent = fmt(s.fabric.throughput_gbps, 2);
+    $('l-box').className = 'kpi ' + (s.fabric.loss_pct > 5 ? 'bad' : s.fabric.loss_pct > 1 ? 'warn' : '');
+    peakLoss = Math.max(peakLoss, s.fabric.loss_pct);
+    if (s.fabric.loss_pct < 1 && peakLoss > 5) {
+      showCmp(peakLoss, s.fabric.loss_pct);
+      peakLoss = 0;
+    }
+    const a = (s.alerts || [])[0];
+    const bar = $('alertbar');
+    if (a) {
+      const sc = a.scope || {};
+      const loc = [sc.rack ? 'Rack-' + sc.rack : '', sc.u ? sc.u + 'U' : '', sc.port || sc.node || '']
+        .filter(Boolean).join(' · ');
+      bar.className = 'alertbar show';
+      bar.innerHTML = `<b>${a.code}</b> ${a.message}${loc ? ' · ' + loc : ''}`;
+    } else {
+      bar.className = 'alertbar';
+    }
+  },
+  onAck(a) { toast('已执行：' + a.action + (a.detail && a.detail.scrub_rack ? ' → ' + a.detail.scrub_rack : '')); },
+  onError(e) { toast(e.message, true); },
+});
+
+$('atk').oninput = () => { $('atk-val').textContent = Number($('atk').value).toFixed(1); };
+$('meter').oninput = () => { $('meter-val').textContent = Number($('meter').value).toFixed(1); };
+
+$('btn-ddos').onclick = () => client.send('inject_ddos', { target_rack: 'A2', intensity_gbps: Number($('atk').value) });
+$('btn-scan').onclick = () => client.send('inject_scan', { src_host: 'host3' });
+$('btn-link').onclick = () => client.send('inject_link_failure', { link: 'spine1' });
+$('btn-meter').onclick = () => client.send('set_meter_rate', { rate_gbps: Number($('meter').value) });
+$('btn-scrub').onclick = () => client.send('mitigate_scrub', { enabled: true });
+$('btn-isolate').onclick = () => client.send('micro_isolate', { enabled: true });
+$('btn-reroute').onclick = () => client.send('enable_reroute', { enabled: true });
+$('btn-reset').onclick = () => { peakLoss = 0; $('cmp').classList.remove('show'); client.send('reset', {}); };
+
+let toastTimer = null;
+function toast(msg, err) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = 'toast'; }, 2600);
+}
+
+function showCmp(before, after) {
+  $('cmp-old').textContent = fmt(before, 1) + '%';
+  $('cmp-new').textContent = fmt(after, 2) + '%';
+  $('cmp').classList.add('show');
+}
+</script>
+</body>
+</html>
