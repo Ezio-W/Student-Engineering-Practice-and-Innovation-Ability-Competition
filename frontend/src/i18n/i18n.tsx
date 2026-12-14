@@ -183,11 +183,23 @@ const DICT = {
   roleHostControl: { zh: "正常业务对照机 (验证微隔离零误伤)", en: "Healthy Control Host (Zero-Impact)" },
   roleHostNormal: { zh: "业务计算服务器", en: "Compute Server" },
 
-  // Camera Presets
+  // Camera Presets & Dual-Perspective Mode
+  camModeOverview: { zh: "全景俯瞰", en: "Overview" },
+  camModeFirstPerson: { zh: "第一人称巡检", en: "First-Person" },
   camIso: { zh: "等轴测", en: "Isometric" },
   camTop: { zh: "俯视图", en: "Top-Down" },
   camFront: { zh: "正视图", en: "Front" },
-  camHint: { zh: "左键旋转 · 滚轮缩放 · 右键平移", en: "Drag orbit · Scroll zoom · Right-drag pan" },
+  camHint: { zh: "左键旋转 · 滚轮缩放 · 右键平移 · V 切换视角", en: "Drag orbit · Scroll zoom · Right-drag pan · V toggle" },
+  fpWayEntry: { zh: "冷通道入口", en: "Aisle Entry" },
+  fpWayAisle: { zh: "冷通道内部", en: "Cold Aisle" },
+  fpWayRackA2: { zh: "检视 Rack-A2", en: "Inspect Rack-A2" },
+  fpWayCrac: { zh: "精密空调区", en: "CRAC & PDU" },
+  fpHint: {
+    zh: "WASD / 方向键漫游 · 左键拖拽环顾 · 点击机柜开门检视 · V 切换视角",
+    en: "WASD / Arrows walk · Drag look · Click rack to inspect · V toggle mode",
+  },
+  doorToggleOpen: { zh: "打开网门", en: "Open Door" },
+  doorToggleClose: { zh: "关闭网门", en: "Close Door" },
 
   // Closed-Loop Auto-Pilot
   autoPilotBtn: { zh: "自动闭环护航 (Auto-Pilot)", en: "Auto-Pilot Closed-Loop" },

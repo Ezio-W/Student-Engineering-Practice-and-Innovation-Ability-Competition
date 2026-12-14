@@ -170,6 +170,7 @@ cd frontend && pnpm install && cd ..
 └── assets/                        # 工业级 DCIM/SDN 参考图与视觉资产
 ```
 
+- 版本更新记录：[`CHANGELOG.md`](CHANGELOG.md)（当前版本：**`v1.1`**）
 - 通信协议规范：[`docs/protocol.md`](docs/protocol.md) / [`digital-twin/protocol.md`](digital-twin/protocol.md)
 - Mininet 真机实测记录：[`docs/mininet_benchmark.md`](docs/mininet_benchmark.md)
 - 60 秒消融实验报告：[`docs/ablation_experiment.md`](docs/ablation_experiment.md)
