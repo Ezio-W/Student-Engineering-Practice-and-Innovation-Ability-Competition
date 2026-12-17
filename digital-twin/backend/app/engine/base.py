@@ -40,7 +40,7 @@ class NetworkEngine(ABC):
 
     @abstractmethod
     def snapshot(self) -> StateData:
-        """Full state for the 5 Hz broadcast."""
+        """Full state for the 10 Hz broadcast."""
 
     @abstractmethod
     def flows(self) -> list[Flow]:

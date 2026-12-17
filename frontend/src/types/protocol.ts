@@ -84,9 +84,12 @@ export interface WireStateData {
   policies: {
     meter_rate_gbps: number | null;
     scrub: boolean;
+    hybrid_guard?: boolean;
     isolate: boolean;
     reroute: boolean;
     auto_pilot?: boolean;
+    predictive_mode?: boolean;
+    online_calibration?: boolean;
     thermal_threshold_c?: number;
     auto_decision_reason?: string;
     last_failover_ms?: number | null;
@@ -109,6 +112,42 @@ export interface WireStateData {
   nodes: WireNode[];
   links: WireLink[];
   alerts: WireAlert[];
+  forecast?: TwinForecast | null;
+  calibration?: TwinCalibration | null;
+}
+
+export interface TwinCalibration {
+  enabled: boolean;
+  a2_g_th_est: number;
+  b3_g_th_est: number;
+  a2_drift_pct: number;
+  b3_drift_pct: number;
+  rmse_c: number;
+}
+
+export interface PolicyForecast {
+  strategy: string;
+  pred_loss_pct: number;
+  pred_a2_peak_c: number;
+  pred_a2_steady_c: number;
+  pred_b3_steady_c: number;
+  pred_pue: number;
+  breaches_redline: boolean;
+  t_s?: number[];
+  a2_trace_c?: number[];
+  b3_trace_c?: number[];
+}
+
+export interface TwinForecast {
+  horizon_s: number;
+  compute_ms: number;
+  recommended: string;
+  pingpong_risk?: boolean;
+  active_attack?: boolean;
+  threshold_c?: number;
+  meter: PolicyForecast | null;
+  scrub: PolicyForecast | null;
+  hybrid?: PolicyForecast | null;
 }
 
 // --- Normalized View-Model Types for 3D Twin & Pad UI ---
@@ -209,9 +248,12 @@ export interface PolicyState {
   attack_rate_gbps: number;
   meter_rate_gbps: number | null;
   divert_scrubber: boolean;
+  hybrid_guard?: boolean;
   micro_segmentation: boolean;
   dynamic_reroute: boolean;
   auto_pilot: boolean;
+  predictive_mode?: boolean;
+  online_calibration?: boolean;
   thermal_threshold_c: number;
   auto_decision_reason: string;
   last_failover_ms?: number | null;
@@ -247,6 +289,8 @@ export interface SystemSnapshot {
   comparison: ComparisonMetrics;
   event_logs: EventLog[];
   lan_pad_url: string;
+  forecast?: TwinForecast | null;
+  calibration?: TwinCalibration | null;
 }
 
 export type CommandAction =
@@ -260,4 +304,6 @@ export type CommandAction =
   | "focus_rack"
   | "set_engine"
   | "set_auto_pilot"
+  | "set_predictive_mode"
+  | "set_rack_cooling"
   | "reset";

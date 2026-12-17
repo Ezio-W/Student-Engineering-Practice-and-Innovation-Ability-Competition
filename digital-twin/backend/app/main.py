@@ -1,6 +1,6 @@
 """FastAPI gateway: WS fan-out + command intake + static hosting for /twin /pad.
 
-Tick loop: 5 Hz, one engine.step(dt) then one `state` broadcast, plus `flows`
+Tick loop: 10 Hz, one engine.step(dt) then one `state` broadcast, plus `flows`
 and any pending `alert` envelopes. Commands are answered 1:1 on the socket that
 sent them (`ack` / `error`) and take effect on the next tick.
 """

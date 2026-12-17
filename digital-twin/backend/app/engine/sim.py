@@ -17,10 +17,16 @@ victim loss   : 业务实例服务能力 SVC_CAP = 1.5 Gbps，
 lateral scan  : 0.06 Gbps probe burst, 48 kpps; isolate => DROP on s2-eth3
 link failure  : 4 x 10G leaf->spine1 down; without reroute cross-rack loss 72 %,
                 with SDN reroute traffic shifts to spine2 and RTT +2.4 ms (ECMP)
-thermal       : P_rack = 1.15 + 0.06*Gb/s + 0.09*residual_Gb/s   [kW]
-                T_in   = 24.0 + 0.8*(P - 1.6)                    [C]
-                T_out  = T_in + 8.5 + 1.1*(P - 1.2)              [C]
-                PUE    = 1.24 + 0.010*(T_out - 31.5)  clipped [1.20, 1.90]
+thermal       : First-principles sensible heat transfer + published benchmarks:
+                G_th   = rho * c_p * V_dot = 1.18 * 1.005 * 0.124 = 0.1471 kW/K (ASHRAE TC 9.9)
+                P_srv  = 0.251 + 0.499 * min(1, G / 2.5)   [kW] (Dell PowerEdge R760 SPECpower)
+                P_tor  = 0.375 + 0.225 * min(1, G / 10.0)  [kW] (Cisco Nexus 93180YC-FX3)
+                P_B3   = 0.600 + 0.0125 * G_clean + P_tor(G_clean) [kW] (Poseidon / ADS class)
+                T_out  = T_in + P_rack / G_th              [C], T_in = 24.0 C
+                tau_heat = 0.80 s, tau_cool = 1.25 s (dt-invariant exponential Euler)
+                T_sup  = max(15.0, 24.0 - max(0.0, T_out - 32.5))
+                COP    = 0.0068*T_sup^2 + 0.0008*T_sup + 0.458 (Moore et al., USENIX ATC 2005)
+                PUE    = clip(1.0 + 1.0/COP + 0.05, 1.20, 1.90)
 """
 from __future__ import annotations
 
@@ -31,16 +37,40 @@ import time
 from .. import topo
 from ..protocol import (
     Alert, Attack, Fabric, Flow, Link, LinkState, Node, NodeStatus, Policies,
-    Rack, Scan, Scope, Severity, StateData,
+    PolicyForecast, Rack, Scan, Scope, Severity, StateData, TwinCalibration,
+    TwinForecast,
 )
 from .base import CommandRejected, NetworkEngine
 
 BASE_HOST_GBPS = 0.55
 SVC_CAP_GBPS = 1.5            # 被攻击业务实例的服务能力，超过即尾丢弃
 SCRUB_EFFICIENCY = 0.97
+HYBRID_UPSTREAM_CAP_GBPS = 2.5   # 防热乒乓上游削峰上限 (prio=320)
+HYBRID_COLLATERAL_LOSS_PCT = 4.5 # 上游粗粒度削峰带来的轻微附带丢包 (%)
 SCAN_GBPS = 0.06
 SPINE_FAIL_LOSS_PCT = 72.0
 REROUTE_RTT_PENALTY_MS = 2.4
+
+# First-principles thermodynamic & published hardware benchmark parameters
+AIR_RHO_KG_M3 = 1.18          # Air density at 24 C sea level [kg/m^3] (ASHRAE TC 9.9)
+AIR_CP_KJ_KG_K = 1.005        # Specific heat capacity of dry air [kJ/(kg*K)]
+RACK_AIRFLOW_M3_S = 0.124     # Rack cooling airflow (~263 CFM) [m^3/s]
+RACK_G_TH_KW_K = AIR_RHO_KG_M3 * AIR_CP_KJ_KG_K * RACK_AIRFLOW_M3_S  # ~0.1471 kW/K
+T_INLET_C = 24.0              # ASHRAE TC 9.9 recommended cold-aisle inlet [C]
+
+P_SRV_IDLE_KW = 0.251         # Dell PowerEdge R760 active idle [kW] (SPECpower_ssj2008)
+P_SRV_MAX_KW = 0.750          # Dell PowerEdge R760 100% load [kW] (SPECpower_ssj2008)
+SRV_NIC_SAT_GBPS = 2.5        # Host CPU/NIC saturation scale [Gbps]
+
+P_TOR_IDLE_KW = 0.375         # Cisco Nexus 93180YC-FX3 typical [kW] (Datasheet)
+P_TOR_MAX_KW = 0.600          # Cisco Nexus 93180YC-FX3 max [kW] (Datasheet)
+TOR_CAP_GBPS = 10.0           # Access ToR forwarding saturation scale [Gbps]
+
+P_SCRUB_BASE_KW = 0.600       # 2x redundant scrubbing appliances (2x 300 W) [kW]
+K_SCRUB_KW_PER_GBPS = 0.0125  # Scrubber DPI dynamic power [kW/Gbps] (NDSS 2020 Poseidon)
+
+THERMAL_TAU_HEAT_S = 0.80     # 演示时间压缩升温时间常数 (s)
+THERMAL_TAU_COOL_S = 1.25     # 演示时间压缩降温时间常数 (s)
 
 
 def _clip(v: float, lo: float, hi: float) -> float:
@@ -64,11 +94,25 @@ class SimEngine(NetworkEngine):
         self._cleaned_gbps = 0.0
         self._dropped_gbps = 0.0
         self._scan_blocked = False
-        self._rack_temp_out: dict[str, float] = {rid: 32.2 for rid in topo.RACK_IDS}
+        self._rack_temp_out: dict[str, float] = {}
+        self._plant_airflow_scale: dict[str, float] = {rid: 1.0 for rid in topo.RACK_IDS}
+        self._est_g_th: dict[str, float] = {rid: RACK_G_TH_KW_K for rid in topo.RACK_IDS}
+        self._twin_ema_sq_err: float = 0.0
+        self._twin_param_overrides: dict[str, float] = {}
+        self._last_forecast: TwinForecast | None = None
         self._auto_ddos_elapsed = 0.0
         self._auto_meter_cooldown = 0.0
         self._auto_scan_elapsed = 0.0
         self._auto_link_elapsed = 0.0
+        self._passive_flip_cooldown_s = 99.0
+        self._passive_pingpong_count = 0
+        self._scan_detect_window_s = 0.0
+        self._obs_ingress_gbps = 0.0
+        self._obs_drop_pct = 0.0
+        self._obs_policer_dropped_gbps = 0.0
+        self._obs_host3_kpps = 0.12
+        self._obs_host3_dst_fanout = 1
+        self._obs_link_los_count = 0
         self.reset()
 
     # ------------------------------------------------------------------ #
@@ -83,8 +127,15 @@ class SimEngine(NetworkEngine):
     def reset(self) -> dict:
         prev_pol = getattr(self, "policies", None)
         keep_auto = prev_pol.auto_pilot if prev_pol else False
+        keep_pred = prev_pol.predictive_mode if prev_pol else True
+        keep_cal = prev_pol.online_calibration if prev_pol else True
         keep_thresh = prev_pol.thermal_threshold_c if prev_pol else 33.8
-        self.policies = Policies(auto_pilot=keep_auto, thermal_threshold_c=keep_thresh)
+        self.policies = Policies(
+            auto_pilot=keep_auto,
+            predictive_mode=keep_pred,
+            online_calibration=keep_cal,
+            thermal_threshold_c=keep_thresh,
+        )
         self.attack = Attack()
         self.scan = Scan()
         self.link_down: set[str] = set()
@@ -95,11 +146,24 @@ class SimEngine(NetworkEngine):
         self._cleaned_gbps = 0.0
         self._dropped_gbps = 0.0
         self._scan_blocked = False
-        self._rack_temp_out = {rid: 32.2 for rid in topo.RACK_IDS}
+        self._plant_airflow_scale = {rid: 1.0 for rid in topo.RACK_IDS}
+        self._est_g_th = {rid: RACK_G_TH_KW_K for rid in topo.RACK_IDS}
+        self._twin_ema_sq_err = 0.0
+        self._rack_temp_out = self._init_idle_temps()
+        self._last_forecast = None
         self._auto_ddos_elapsed = 0.0
         self._auto_meter_cooldown = 0.0
         self._auto_scan_elapsed = 0.0
         self._auto_link_elapsed = 0.0
+        self._passive_flip_cooldown_s = 99.0
+        self._passive_pingpong_count = 0
+        self._scan_detect_window_s = 0.0
+        self._obs_ingress_gbps = 0.0
+        self._obs_drop_pct = 0.0
+        self._obs_policer_dropped_gbps = 0.0
+        self._obs_host3_kpps = 0.12
+        self._obs_host3_dst_fanout = 1
+        self._obs_link_los_count = 0
         for aid in list(self._active):
             self._clear_alert(aid)
         self.tick = 0
@@ -139,6 +203,12 @@ class SimEngine(NetworkEngine):
                 cleaned = atk.intensity_gbps * SCRUB_EFFICIENCY
                 bad = atk.intensity_gbps - cleaned
                 offered = victim_biz + bad
+            elif self.policies.hybrid_guard:
+                upstream_in = min(atk.intensity_gbps, HYBRID_UPSTREAM_CAP_GBPS)
+                allowed = min(victim_biz + upstream_in, 1.52)
+                dropped = demand - allowed
+                offered = allowed
+                bad = max(0.0, offered - victim_biz)
             elif self.policies.meter_rate_gbps is not None:
                 allowed = min(demand, self.policies.meter_rate_gbps)
                 dropped = demand - allowed
@@ -190,72 +260,480 @@ class SimEngine(NetworkEngine):
         else:
             self._clear("THERMAL_WARN")
 
-        self._update_thermal_inertia()
+        self._sample_port_telemetry()
+        prev_temps = dict(self._rack_temp_out)
+        biz_traffic = self._rack_traffic()
+        self._update_thermal_inertia(dt_s, biz_traffic)
+        self._update_online_calibration(dt_s, prev_temps, biz_traffic)
+        self._last_forecast = self._compute_twin_forecast()
         if self.policies.auto_pilot:
             self._run_auto_pilot(dt_s)
 
-    def _update_thermal_inertia(self) -> None:
-        traffic = self._rack_traffic()
+    def _sample_port_telemetry(self) -> None:
+        """Populate observable simulated port/host telemetry counters."""
+        self._obs_ingress_gbps = self._offered_gbps
+        self._obs_drop_pct = self._victim_drop_pct()
+        self._obs_policer_dropped_gbps = self._dropped_gbps
+        if self.scan.active:
+            self._obs_host3_kpps = 48.0
+            self._obs_host3_dst_fanout = len(self.scan.dst_hosts)
+        else:
+            self._obs_host3_kpps = 0.12 + self._rng.uniform(-0.02, 0.02)
+            self._obs_host3_dst_fanout = 1
+        self._obs_link_los_count = len(self.link_down)
+
+    @staticmethod
+    def _server_power(traffic_gbps: float) -> float:
+        return P_SRV_IDLE_KW + (P_SRV_MAX_KW - P_SRV_IDLE_KW) * min(
+            1.0, max(0.0, traffic_gbps) / SRV_NIC_SAT_GBPS
+        )
+
+    @staticmethod
+    def _tor_power(traffic_gbps: float) -> float:
+        return P_TOR_IDLE_KW + (P_TOR_MAX_KW - P_TOR_IDLE_KW) * min(
+            1.0, max(0.0, traffic_gbps) / TOR_CAP_GBPS
+        )
+
+    def _plant_g_th(self, rid: str | None = None) -> float:
+        scale = self._plant_airflow_scale.get(rid, 1.0) if rid else 1.0
+        return AIR_RHO_KG_M3 * AIR_CP_KJ_KG_K * RACK_AIRFLOW_M3_S * scale
+
+    def _init_idle_temps(self) -> dict[str, float]:
+        idle_biz = {rid: BASE_HOST_GBPS * len(info["hosts"]) for rid, info in topo.ACCESS.items()}
+        temps: dict[str, float] = {}
         for rid in topo.RACK_IDS:
-            gb = traffic.get(rid, 0.0)
-            power = 1.15 + 0.06 * gb + 0.09 * (
-                self._residual_gbps if self.attack.target_rack == rid else 0.0
-            ) + 0.11 * (self._dropped_gbps if self.attack.target_rack == rid else 0.0)
-            _, target_out, _ = self._pue_of(power)
+            _, t_out, _ = self._pue_of(self._rack_power(rid, idle_biz), rid=rid)
+            temps[rid] = t_out
+        return temps
+
+    def _rack_power(self, rid: str, biz_traffic: dict[str, float]) -> float:
+        if rid in topo.ACCESS:
+            rack_biz = biz_traffic.get(rid, 0.0)
+            peer_biz = rack_biz * 0.5
+            if self.attack.active and self.attack.target_rack == rid:
+                victim_load = self._offered_gbps
+                if self.policies.scrub:
+                    atk_tor = self._residual_gbps
+                elif self.policies.hybrid_guard:
+                    atk_tor = min(self.attack.intensity_gbps, HYBRID_UPSTREAM_CAP_GBPS)
+                else:
+                    atk_tor = self.attack.intensity_gbps
+                tor_in = rack_biz + atk_tor
+            else:
+                victim_load = peer_biz
+                tor_in = rack_biz
+            return self._server_power(victim_load) + self._server_power(peer_biz) + self._tor_power(tor_in)
+        if rid == "B3":
+            scrub_gb = self._cleaned_gbps if (self.attack.active and self.policies.scrub) else 0.0
+            return P_SCRUB_BASE_KW + K_SCRUB_KW_PER_GBPS * scrub_gb + self._tor_power(scrub_gb)
+        total_biz = sum(biz_traffic.values())
+        if rid in ("B1", "B2"):
+            if self.link_down:
+                if rid == "B1":
+                    spine_gb = 0.0
+                else:
+                    spine_gb = total_biz if self.policies.reroute else 0.5 * total_biz
+            else:
+                spine_gb = 0.5 * total_biz
+                if rid == "B1" and self.attack.active and self.policies.scrub:
+                    spine_gb += self._cleaned_gbps
+            return 2.0 * P_TOR_IDLE_KW + (P_TOR_MAX_KW - P_TOR_IDLE_KW) * min(1.0, spine_gb / TOR_CAP_GBPS)
+        # B4 (Border gateway)
+        border_gb = total_biz * 0.18 + (self.attack.intensity_gbps if self.attack.active else 0.0)
+        return 2.0 * P_TOR_IDLE_KW + (P_TOR_MAX_KW - P_TOR_IDLE_KW) * min(1.0, border_gb / TOR_CAP_GBPS)
+
+    def _update_thermal_inertia(self, dt_s: float, biz_traffic: dict[str, float] | None = None) -> None:
+        if biz_traffic is None:
+            biz_traffic = self._rack_traffic()
+        for rid in topo.RACK_IDS:
+            power = self._rack_power(rid, biz_traffic)
+            _, target_out, _ = self._pue_of(power, rid=rid)
             cur = self._rack_temp_out.get(rid, target_out)
-            alpha = 0.25 if target_out > cur else 0.16
-            self._rack_temp_out[rid] = round(cur + alpha * (target_out - cur), 2)
+            tau_s = THERMAL_TAU_HEAT_S if target_out > cur else THERMAL_TAU_COOL_S
+            alpha = 1.0 - math.exp(-max(0.0, dt_s) / tau_s)
+            self._rack_temp_out[rid] = round(cur + alpha * (target_out - cur), 3)
+
+    def _update_online_calibration(
+        self,
+        dt_s: float,
+        prev_temps: dict[str, float],
+        biz_traffic: dict[str, float],
+    ) -> None:
+        """Online recursive thermal conductance (G_th) estimator from live temp/power."""
+        if dt_s <= 0.0:
+            return
+        alpha_h = 1.0 - math.exp(-dt_s / THERMAL_TAU_HEAT_S)
+        alpha_c = 1.0 - math.exp(-dt_s / THERMAL_TAU_COOL_S)
+        for rid in ("A2", "B3"):
+            power = self._rack_power(rid, biz_traffic)
+            t_prev = prev_temps.get(rid, T_INLET_C + power / self._est_g_th[rid])
+            t_cur = self._rack_temp_out.get(rid, t_prev)
+            pred_ss = T_INLET_C + power / max(1e-4, self._est_g_th[rid])
+            pred_alpha = alpha_h if pred_ss > t_prev else alpha_c
+            pred_t = t_prev + pred_alpha * (pred_ss - t_prev)
+            err = t_cur - pred_t
+            self._twin_ema_sq_err = 0.85 * self._twin_ema_sq_err + 0.15 * (err * err)
+
+            if self.policies.online_calibration:
+                obs_alpha = alpha_h if t_cur >= t_prev else alpha_c
+                t_ss_obs = t_prev + (t_cur - t_prev) / max(obs_alpha, 1e-6)
+                g_obs = power / max(0.5, t_ss_obs - T_INLET_C)
+                g_obs = _clip(g_obs, 0.5 * RACK_G_TH_KW_K, 1.5 * RACK_G_TH_KW_K)
+                self._est_g_th[rid] = 0.88 * self._est_g_th[rid] + 0.12 * g_obs
+
+    def _detect_anomalies(self, dt_s: float) -> dict[str, bool]:
+        """Lightweight threshold-based telemetry detector on observable port counters."""
+        ddos_detected = (
+            self._obs_ingress_gbps > SVC_CAP_GBPS * 1.15
+            or self._obs_drop_pct > 5.0
+            or (self.policies.meter_rate_gbps is not None and self._obs_policer_dropped_gbps > 0.5)
+        )
+        if self._obs_host3_kpps >= 20.0 and self._obs_host3_dst_fanout >= 4:
+            self._scan_detect_window_s += dt_s
+        else:
+            self._scan_detect_window_s = 0.0
+        scan_detected = self._scan_detect_window_s >= 1.2
+        link_los_detected = self._obs_link_los_count > 0
+        return {
+            "ddos_detected": ddos_detected,
+            "scan_detected": scan_detected,
+            "link_los_detected": link_los_detected,
+        }
+
+    def _rollout_policy(self, strategy: str, horizon_s: float = 30.0) -> PolicyForecast:
+        """Model-predictive lookahead rollout over `horizon_s` using first-principles physics."""
+        dt = 0.1
+        steps = max(1, int(round(horizon_s / dt)))
+        target_rid = self.attack.target_rack or "A2"
+        t_a2_init = self._rack_temp_out.get(target_rid, 31.6)
+        t_a2 = t_a2_init
+        t_b3_init = self._rack_temp_out.get("B3", 30.6)
+        t_b3 = t_b3_init
+        sim_t = self.uptime_s
+
+        p_srv_max = self._twin_param_overrides.get("P_SRV_MAX_KW", P_SRV_MAX_KW)
+        p_tor_max = self._twin_param_overrides.get("P_TOR_MAX_KW", P_TOR_MAX_KW)
+        airflow = self._twin_param_overrides.get("RACK_AIRFLOW_M3_S", RACK_AIRFLOW_M3_S)
+        nominal_g_th = AIR_RHO_KG_M3 * AIR_CP_KJ_KG_K * airflow
+        if self.policies.online_calibration and not self._twin_param_overrides:
+            g_th_a2 = self._est_g_th.get(target_rid, nominal_g_th)
+            g_th_b3 = self._est_g_th.get("B3", nominal_g_th)
+        else:
+            g_th_a2 = nominal_g_th
+            g_th_b3 = nominal_g_th
+
+        def srv_p(g: float) -> float:
+            return P_SRV_IDLE_KW + (p_srv_max - P_SRV_IDLE_KW) * min(1.0, max(0.0, g) / SRV_NIC_SAT_GBPS)
+
+        def tor_p(g: float) -> float:
+            return P_TOR_IDLE_KW + (p_tor_max - P_TOR_IDLE_KW) * min(1.0, max(0.0, g) / TOR_CAP_GBPS)
+
+        sim_rate = (
+            self.policies.meter_rate_gbps
+            if self.policies.meter_rate_gbps is not None
+            else round(_clip(max(2.0, self.attack.intensity_gbps * 0.42), 1.6, 5.5), 2)
+        )
+        cooldown = 0.0
+        alpha_h = 1.0 - math.exp(-dt / THERMAL_TAU_HEAT_S)
+        alpha_c = 1.0 - math.exp(-dt / THERMAL_TAU_COOL_S)
+        peak_a2 = t_a2_init
+        peak_b3 = t_b3_init
+        pred_loss = 0.0
+        sample_stride = max(1, steps // 6)
+        t_s_trace: list[float] = [0.0]
+        a2_trace: list[float] = [round(t_a2_init, 2)]
+        b3_trace: list[float] = [round(t_b3_init, 2)]
+
+        for step_idx in range(1, steps + 1):
+            sim_t += dt
+            victim_biz = BASE_HOST_GBPS + 0.08 * math.sin(0.7 * sim_t + 3 * 0.9)
+            peer_biz = BASE_HOST_GBPS + 0.08 * math.sin(0.7 * sim_t + 4 * 0.9)
+            rack_biz = victim_biz + peer_biz
+
+            if strategy == "scrub":
+                cleaned = self.attack.intensity_gbps * SCRUB_EFFICIENCY
+                residual = self.attack.intensity_gbps - cleaned
+                offered = victim_biz + residual
+                tor_in_a2 = rack_biz + residual
+                scrub_gb = cleaned
+                pred_loss = _clip(max(0.0, offered - SVC_CAP_GBPS) / max(offered, 1e-6) * 100.0, 0.0, 99.9)
+            elif strategy == "hybrid":
+                upstream_in = min(self.attack.intensity_gbps, HYBRID_UPSTREAM_CAP_GBPS)
+                offered = min(victim_biz + upstream_in, 1.52)
+                tor_in_a2 = rack_biz + upstream_in
+                scrub_gb = 0.0
+                tail_drop = _clip(max(0.0, offered - SVC_CAP_GBPS) / max(offered, 1e-6) * 100.0, 0.0, 99.9)
+                pred_loss = max(tail_drop, HYBRID_COLLATERAL_LOSS_PCT)
+            else:
+                offered = min(self.attack.intensity_gbps + victim_biz, sim_rate)
+                pred_loss = _clip(max(0.0, offered - SVC_CAP_GBPS) / max(offered, 1e-6) * 100.0, 0.0, 99.9)
+                cooldown += dt
+                if cooldown >= 0.4 - 1e-9:
+                    cooldown = 0.0
+                    if pred_loss > 3.0 and sim_rate > 1.55:
+                        step_down = max(0.15, (sim_rate - 1.50) * 0.35)
+                        sim_rate = round(max(1.52, sim_rate - step_down), 2)
+                tor_in_a2 = rack_biz + self.attack.intensity_gbps
+                scrub_gb = 0.0
+
+            p_a2 = srv_p(offered) + srv_p(peer_biz) + tor_p(tor_in_a2)
+            p_b3 = P_SCRUB_BASE_KW + K_SCRUB_KW_PER_GBPS * scrub_gb + tor_p(scrub_gb)
+            ss_a2 = T_INLET_C + p_a2 / g_th_a2
+            ss_b3 = T_INLET_C + p_b3 / g_th_b3
+            t_a2 += (alpha_h if ss_a2 > t_a2 else alpha_c) * (ss_a2 - t_a2)
+            t_b3 += (alpha_h if ss_b3 > t_b3 else alpha_c) * (ss_b3 - t_b3)
+            if t_a2 > peak_a2:
+                peak_a2 = t_a2
+            if t_b3 > peak_b3:
+                peak_b3 = t_b3
+            if step_idx % sample_stride == 0 or (step_idx == steps and t_s_trace[-1] < round(step_idx * dt, 1)):
+                t_s_trace.append(round(step_idx * dt, 1))
+                a2_trace.append(round(t_a2, 2))
+                b3_trace.append(round(t_b3, 2))
+
+        room_pue = self._calc_pue(max(t_a2, t_b3))
+        thresh = self.policies.thermal_threshold_c
+        breaches = (
+            (t_a2 >= thresh)
+            or (t_b3 >= thresh)
+            or (t_a2_init < thresh and peak_a2 >= thresh)
+            or (t_b3_init < thresh and peak_b3 >= thresh)
+        )
+        return PolicyForecast(
+            strategy=strategy,
+            pred_loss_pct=round(pred_loss, 2),
+            pred_a2_peak_c=round(peak_a2, 2),
+            pred_a2_steady_c=round(t_a2, 2),
+            pred_b3_steady_c=round(t_b3, 2),
+            pred_pue=round(room_pue, 3),
+            breaches_redline=breaches,
+            t_s=t_s_trace,
+            a2_trace_c=a2_trace,
+            b3_trace_c=b3_trace,
+        )
+
+    def _rollout_standby(self, horizon_s: float = 30.0) -> PolicyForecast:
+        """Lightweight 6-step standby lookahead under baseline traffic."""
+        n_steps = 6
+        dt_step = horizon_s / n_steps
+        t_a2 = self._rack_temp_out.get("A2", 31.6)
+        t_b3 = self._rack_temp_out.get("B3", 30.6)
+        peak_a2 = t_a2
+        peak_b3 = t_b3
+        nominal_g_th = AIR_RHO_KG_M3 * AIR_CP_KJ_KG_K * RACK_AIRFLOW_M3_S
+        if self.policies.online_calibration and not self._twin_param_overrides:
+            g_th_a2 = self._est_g_th.get("A2", nominal_g_th)
+            g_th_b3 = self._est_g_th.get("B3", nominal_g_th)
+        else:
+            g_th_a2 = nominal_g_th
+            g_th_b3 = nominal_g_th
+
+        p_a2 = (
+            2.0 * self._server_power(BASE_HOST_GBPS)
+            + self._tor_power(2.0 * BASE_HOST_GBPS)
+        )
+        p_b3 = P_SCRUB_BASE_KW + self._tor_power(0.0)
+        ss_a2 = T_INLET_C + p_a2 / g_th_a2
+        ss_b3 = T_INLET_C + p_b3 / g_th_b3
+        alpha_h = 1.0 - math.exp(-dt_step / THERMAL_TAU_HEAT_S)
+        alpha_c = 1.0 - math.exp(-dt_step / THERMAL_TAU_COOL_S)
+
+        t_s_trace: list[float] = [0.0]
+        a2_trace: list[float] = [round(t_a2, 2)]
+        b3_trace: list[float] = [round(t_b3, 2)]
+        for idx in range(1, n_steps + 1):
+            t_a2 += (alpha_h if ss_a2 > t_a2 else alpha_c) * (ss_a2 - t_a2)
+            t_b3 += (alpha_h if ss_b3 > t_b3 else alpha_c) * (ss_b3 - t_b3)
+            if t_a2 > peak_a2:
+                peak_a2 = t_a2
+            if t_b3 > peak_b3:
+                peak_b3 = t_b3
+            t_s_trace.append(round(idx * dt_step, 1))
+            a2_trace.append(round(t_a2, 2))
+            b3_trace.append(round(t_b3, 2))
+
+        thresh = self.policies.thermal_threshold_c
+        return PolicyForecast(
+            strategy="standby",
+            pred_loss_pct=0.0,
+            pred_a2_peak_c=round(peak_a2, 2),
+            pred_a2_steady_c=round(t_a2, 2),
+            pred_b3_steady_c=round(t_b3, 2),
+            pred_pue=round(self._calc_pue(max(t_a2, t_b3)), 3),
+            breaches_redline=(t_a2 >= thresh) or (t_b3 >= thresh),
+            t_s=t_s_trace,
+            a2_trace_c=a2_trace,
+            b3_trace_c=b3_trace,
+        )
+
+    def _compute_twin_forecast(self, horizon_s: float = 30.0) -> TwinForecast:
+        t0 = time.perf_counter()
+        if not self.attack.active:
+            fc_standby = self._rollout_standby(horizon_s)
+            compute_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            return TwinForecast(
+                horizon_s=horizon_s,
+                compute_ms=compute_ms,
+                recommended="standby",
+                pingpong_risk=False,
+                active_attack=False,
+                threshold_c=self.policies.thermal_threshold_c,
+                meter=fc_standby,
+                scrub=None,
+                hybrid=None,
+            )
+        fc_meter = self._rollout_policy("meter", horizon_s)
+        fc_scrub = self._rollout_policy("scrub", horizon_s)
+        fc_hybrid = self._rollout_policy("hybrid", horizon_s)
+        compute_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        pingpong_risk = fc_meter.breaches_redline and fc_scrub.breaches_redline
+        if not fc_meter.breaches_redline:
+            rec = "meter"
+        elif not fc_scrub.breaches_redline:
+            rec = "scrub"
+        else:
+            rec = "hybrid"
+        return TwinForecast(
+            horizon_s=horizon_s,
+            compute_ms=compute_ms,
+            recommended=rec,
+            pingpong_risk=pingpong_risk,
+            active_attack=True,
+            threshold_c=self.policies.thermal_threshold_c,
+            meter=fc_meter,
+            scrub=fc_scrub,
+            hybrid=fc_hybrid,
+        )
 
     def _run_auto_pilot(self, dt_s: float) -> None:
-        # 1) DDoS closed-loop: Stage 1 Dynamic Adaptive Meter -> Stage 2 Thermal-Triggered Scrubber
-        if self.attack.active and not self.policies.scrub:
+        detected = self._detect_anomalies(dt_s)
+        self._passive_flip_cooldown_s += dt_s
+
+        # Symmetric passive thermometer protection on B3 (true A2 <-> B3 thermal ping-pong)
+        if not self.policies.predictive_mode and self.attack.active and self.policies.scrub:
+            t_b3_now = self._rack_temp_out.get("B3", 30.6)
+            if t_b3_now >= self.policies.thermal_threshold_c and self._passive_flip_cooldown_s >= 2.0:
+                self.policies.scrub = False
+                self.policies.meter_rate_gbps = 1.52
+                self._passive_flip_cooldown_s = 0.0
+                self._passive_pingpong_count += 1
+                self.policies.auto_decision_reason = (
+                    f"[热乒乓振荡 #{self._passive_pingpong_count}] B3 过温 {t_b3_now:.2f}°C ≥ "
+                    f"{self.policies.thermal_threshold_c:.1f}°C -> 被迫退回 A2 限流 (A2 将再次过热!)"
+                )
+                return
+
+        # 1) DDoS closed-loop: Predictive Twin Rollout OR Reactive Thermal Threshold
+        if detected["ddos_detected"] and not self.policies.scrub and not self.policies.hybrid_guard:
             self._auto_ddos_elapsed += dt_s
             self._auto_meter_cooldown += dt_s
             loss = self._victim_drop_pct()
-            t_a2 = self._rack_temp_out.get(self.attack.target_rack or "A2", 32.2)
-            t_b3 = self._rack_temp_out.get("B3", 32.1)
+            t_a2 = self._rack_temp_out.get(self.attack.target_rack or "A2", 31.6)
+            t_b3 = self._rack_temp_out.get("B3", 30.6)
+            fc = self._last_forecast
 
-            if self._auto_ddos_elapsed >= 0.4 and self._auto_meter_cooldown >= 0.4:
-                self._auto_meter_cooldown = 0.0
-                if self.policies.meter_rate_gbps is None:
-                    init_rate = _clip(max(2.0, self.attack.intensity_gbps * 0.42), 1.6, 5.5)
-                    self.policies.meter_rate_gbps = round(init_rate, 2)
-                elif loss > 3.0 and self.policies.meter_rate_gbps > 1.55:
-                    # Closed-loop proportional convergence toward SVC_CAP_GBPS (1.5G)
-                    step_down = max(0.15, (self.policies.meter_rate_gbps - 1.50) * 0.35)
-                    self.policies.meter_rate_gbps = round(
-                        max(1.52, self.policies.meter_rate_gbps - step_down), 2
+            # Hard fail-safe thermal interlock (active in BOTH predictive & reactive modes; zero artificial delay)
+            if t_a2 >= self.policies.thermal_threshold_c:
+                b3_hot = (fc and fc.scrub and fc.scrub.breaches_redline) or (t_b3 >= self.policies.thermal_threshold_c - 0.5)
+                if b3_hot and self.policies.predictive_mode:
+                    self.policies.hybrid_guard = True
+                    self.policies.scrub = False
+                    self.policies.meter_rate_gbps = 1.52
+                    self.policies.auto_decision_reason = (
+                        f"[硬联锁防热乒乓] A2 实测 {t_a2:.2f}°C ≥ 红线且 B3 裕量不足 "
+                        f"-> 核心层 prio=320 上游削峰至 {HYBRID_UPSTREAM_CAP_GBPS:.1f}G"
                     )
-                self.policies.auto_decision_reason = (
-                    f"[动态自适应限流] 实时丢包 {loss:.1f}% · Rack-A2 {t_a2:.1f}°C -> "
-                    f"自动收敛 OpenFlow Meter 至 {self.policies.meter_rate_gbps:.2f} Gbps"
-                )
+                elif self.policies.predictive_mode or self._passive_flip_cooldown_s >= 2.0:
+                    self.policies.scrub = True
+                    self.policies.hybrid_guard = False
+                    self.policies.meter_rate_gbps = None
+                    if not self.policies.predictive_mode:
+                        self._passive_flip_cooldown_s = 0.0
+                        if self._passive_pingpong_count > 0:
+                            self._passive_pingpong_count += 1
+                            self.policies.auto_decision_reason = (
+                                f"[热乒乓振荡 #{self._passive_pingpong_count}] A2 再次过温 {t_a2:.2f}°C "
+                                f"-> 又切回 B3 ({t_b3:.2f}°C，双柜来回振荡!)"
+                            )
+                            return
+                    tag = "硬联锁热保护兜底" if self.policies.predictive_mode else "热力学越限触发"
+                    self.policies.auto_decision_reason = (
+                        f"[{tag}] Rack-A2 实测 {t_a2:.2f}°C ≥ {self.policies.thermal_threshold_c:.1f}°C 红线 "
+                        f"-> 强制牵引至 Rack-B3 ({t_b3:.2f}°C)"
+                    )
+                return
 
-            if self._auto_ddos_elapsed >= 1.6 and t_a2 >= self.policies.thermal_threshold_c:
-                self.policies.scrub = True
-                self.policies.meter_rate_gbps = None
-                self.policies.auto_decision_reason = (
-                    f"[热力学越限触发] Rack-A2 出风温 {t_a2:.1f}°C ≥ {self.policies.thermal_threshold_c:.1f}°C 红线 "
-                    f"-> 自动牵引至低温清洗机柜 Rack-B3 ({t_b3:.1f}°C)"
-                )
+            if self.policies.predictive_mode and fc is not None and fc.meter and fc.scrub:
+                if self._auto_ddos_elapsed >= 0.4:
+                    if fc.recommended == "hybrid":
+                        self.policies.hybrid_guard = True
+                        self.policies.scrub = False
+                        self.policies.meter_rate_gbps = 1.52
+                        b3_pred = fc.scrub.pred_b3_steady_c
+                        hyb_a2 = fc.hybrid.pred_a2_steady_c if fc.hybrid else t_a2
+                        self.policies.auto_decision_reason = (
+                            f"[防热乒乓协同降载] 预演发现牵引至 B3 将越线 ({b3_pred:.1f}°C ≥ {self.policies.thermal_threshold_c:.1f}°C) "
+                            f"-> 拒绝盲目迁移，启用核心层 prio=320 上游削峰 (A2 压回 {hyb_a2:.1f}°C)"
+                        )
+                        return
+                    if fc.recommended == "scrub":
+                        self.policies.scrub = True
+                        self.policies.hybrid_guard = False
+                        self.policies.meter_rate_gbps = None
+                        self.policies.auto_decision_reason = (
+                            f"[孪生前瞻零越限触发] 当前 A2 仅 {t_a2:.1f}°C，30s 预演预测 Meter 将越线至 "
+                            f"{fc.meter.pred_a2_steady_c:.1f}°C ({fc.compute_ms:.2f}ms) -> 提前牵引至 Rack-B3 "
+                            f"(预测 {fc.scrub.pred_b3_steady_c:.1f}°C)"
+                        )
+                        return
+                    if self._auto_meter_cooldown >= 0.4:
+                        self._auto_meter_cooldown = 0.0
+                        if self.policies.meter_rate_gbps is None:
+                            init_rate = _clip(max(2.0, self.attack.intensity_gbps * 0.42), 1.6, 5.5)
+                            self.policies.meter_rate_gbps = round(init_rate, 2)
+                        elif loss > 3.0 and self.policies.meter_rate_gbps > 1.55:
+                            step_down = max(0.15, (self.policies.meter_rate_gbps - 1.50) * 0.35)
+                            self.policies.meter_rate_gbps = round(
+                                max(1.52, self.policies.meter_rate_gbps - step_down), 2
+                            )
+                        self.policies.auto_decision_reason = (
+                            f"[孪生前瞻推演 · 保持限流] 30s 预演 Meter 稳态 {fc.meter.pred_a2_steady_c:.1f}°C < "
+                            f"{self.policies.thermal_threshold_c:.1f}°C ({fc.compute_ms:.2f}ms) -> "
+                            f"收敛至 {self.policies.meter_rate_gbps:.2f}G (省清洗 100%)"
+                        )
+            else:
+                if self._auto_ddos_elapsed >= 0.4 and self._auto_meter_cooldown >= 0.4:
+                    self._auto_meter_cooldown = 0.0
+                    if self.policies.meter_rate_gbps is None:
+                        init_rate = _clip(max(2.0, self.attack.intensity_gbps * 0.42), 1.6, 5.5)
+                        self.policies.meter_rate_gbps = round(init_rate, 2)
+                    elif loss > 3.0 and self.policies.meter_rate_gbps > 1.55:
+                        # Closed-loop proportional convergence toward SVC_CAP_GBPS (1.5G)
+                        step_down = max(0.15, (self.policies.meter_rate_gbps - 1.50) * 0.35)
+                        self.policies.meter_rate_gbps = round(
+                            max(1.52, self.policies.meter_rate_gbps - step_down), 2
+                        )
+                    self.policies.auto_decision_reason = (
+                        f"[动态自适应限流] 实时丢包 {loss:.1f}% · Rack-A2 {t_a2:.1f}°C -> "
+                        f"自动收敛 OpenFlow Meter 至 {self.policies.meter_rate_gbps:.2f} Gbps"
+                    )
         else:
             self._auto_ddos_elapsed = 0.0
             self._auto_meter_cooldown = 0.0
 
         # 2) East-West Scan closed-loop micro-segmentation
-        if self.scan.active and not self.policies.isolate:
-            self._auto_scan_elapsed += dt_s
-            if self._auto_scan_elapsed >= 1.2:
-                self.policies.isolate = True
-                self.policies.auto_decision_reason = (
-                    "[自动安全闭环] 检测到 host3 (Rack-A2 18U) 48 kpps 横向扫描 "
-                    "-> 自动下发 s2-eth3 DROP 微隔离 (host4 零误伤)"
-                )
+        if detected["scan_detected"] and not self.policies.isolate:
+            self.policies.isolate = True
+            self._auto_scan_elapsed = self._scan_detect_window_s
+            self.policies.auto_decision_reason = (
+                "[自动安全闭环] 检测到 host3 (Rack-A2 18U) 48 kpps 横向扫描 "
+                "-> 自动下发 s2-eth3 DROP 微隔离 (host4 零误伤)"
+            )
         else:
             self._auto_scan_elapsed = 0.0
 
         # 3) Spine-1 Failure millisecond OFPGT_FF fast failover
-        if self.link_down and not self.policies.reroute:
+        if detected["link_los_detected"] and not self.policies.reroute:
             t_b2 = self._rack_temp_out.get("B2", 32.2)
             ms = self._calc_failover_ms()
             self.policies.reroute = True
@@ -278,19 +756,21 @@ class SimEngine(NetworkEngine):
             return 0.0
         offered = max(self._offered_gbps, 1e-6)
         excess = max(0.0, offered - SVC_CAP_GBPS)
-        return _clip(excess / offered * 100.0, 0.0, 99.9)
+        tail = _clip(excess / offered * 100.0, 0.0, 99.9)
+        if self.policies.hybrid_guard:
+            return max(tail, HYBRID_COLLATERAL_LOSS_PCT)
+        return tail
 
     # ------------------------------------------------------------------ #
     # snapshot
     # ------------------------------------------------------------------ #
     def _rack_traffic(self) -> dict[str, float]:
+        """Pure business traffic per access rack (excluding DDoS residual)."""
         t = self.uptime_s
         acc = {rid: 0.0 for rid in topo.RACK_IDS}
         for rack, info in topo.ACCESS.items():
             for h in info["hosts"]:
                 acc[rack] += self._business(h, t)
-        if self.attack.active and self.attack.target_rack:
-            acc[self.attack.target_rack] += self._residual_gbps
         return acc
 
     def _hottest_rack(self) -> Rack | None:
@@ -307,28 +787,25 @@ class SimEngine(NetworkEngine):
 
     @staticmethod
     def _calc_pue(t_out: float) -> float:
-        excess = max(0.0, t_out - 32.5)
-        return _clip(
-            1.24 + 0.010 * (t_out - 31.5) + 0.025 * excess + 0.006 * (excess ** 2),
-            1.20,
-            1.90,
-        )
+        # Moore et al. (USENIX ATC 2005, HP Labs Utility Data Center) CRAC COP curve
+        t_sup = max(15.0, T_INLET_C - max(0.0, t_out - 32.5))
+        cop = 0.0068 * (t_sup ** 2) + 0.0008 * t_sup + 0.458
+        return _clip(1.0 + 1.0 / cop + 0.05, 1.20, 1.90)
 
-    def _pue_of(self, power_kw: float) -> tuple[float, float, float]:
-        t_in = 24.0 + 0.8 * (power_kw - 1.6)
-        t_out = t_in + 8.5 + 1.1 * (power_kw - 1.2)
+    def _pue_of(self, power_kw: float, rid: str | None = None) -> tuple[float, float, float]:
+        # First Law of Thermodynamics sensible heat transfer: dT = P / (rho * c_p * V_dot)
+        g_th = self._plant_g_th(rid)
+        t_in = T_INLET_C
+        t_out = t_in + power_kw / g_th
         pue = self._calc_pue(t_out)
-        return round(t_in, 1), round(t_out, 1), round(pue, 2)
+        return round(t_in, 1), round(t_out, 2), round(pue, 2)
 
     def _racks_block(self) -> list[Rack]:
-        traffic = self._rack_traffic()
+        biz_traffic = self._rack_traffic()
         out = []
         for rid in topo.RACK_IDS:
-            gb = traffic.get(rid, 0.0)
-            power = 1.15 + 0.06 * gb + 0.09 * (
-                self._residual_gbps if self.attack.target_rack == rid else 0.0) + 0.11 * (
-                self._dropped_gbps if self.attack.target_rack == rid else 0.0)
-            t_in, steady_out, _ = self._pue_of(power)
+            power = self._rack_power(rid, biz_traffic)
+            t_in, steady_out, _ = self._pue_of(power, rid=rid)
             t_out = round(self._rack_temp_out.get(rid, steady_out), 1)
             pue = round(self._calc_pue(t_out), 2)
             if rid in topo.ACCESS:
@@ -463,12 +940,24 @@ class SimEngine(NetworkEngine):
             links_down=len(self.link_down),
             clients=0,
         )
+        a2_est = self._est_g_th.get("A2", RACK_G_TH_KW_K)
+        b3_est = self._est_g_th.get("B3", RACK_G_TH_KW_K)
+        cal = TwinCalibration(
+            enabled=self.policies.online_calibration,
+            a2_g_th_est=round(a2_est, 4),
+            b3_g_th_est=round(b3_est, 4),
+            a2_drift_pct=round((a2_est / RACK_G_TH_KW_K - 1.0) * 100.0, 1),
+            b3_drift_pct=round((b3_est / RACK_G_TH_KW_K - 1.0) * 100.0, 1),
+            rmse_c=round(math.sqrt(max(0.0, self._twin_ema_sq_err)), 3),
+        )
         return StateData(
             engine=self.name, tick=self.tick, uptime_s=round(t, 1),
             fabric=fabric, policies=self.policies.model_copy(),
             attack=self.attack.model_copy(), scan=self.scan.model_copy(),
             racks=self._racks_block(), nodes=nodes, links=links,
             alerts=[a.model_copy() for a in self._active.values()],
+            forecast=self._last_forecast.model_copy() if self._last_forecast else None,
+            calibration=cal,
         )
 
     # ------------------------------------------------------------------ #
@@ -515,6 +1004,14 @@ class SimEngine(NetworkEngine):
         atk = self.attack
         if atk.active:
             dst = topo.NODE_IP.get(atk.target_host or "host3")
+            if self.policies.hybrid_guard:
+                entries.append({
+                    "id": "hybrid-guard", "table": 0, "priority": 320, "cookie": "0x3ed",
+                    "match": {"switch": "spine1", "eth_type": "0x0800",
+                              "ipv4_dst": dst, "in_port": "border"},
+                    "actions": [{"meter": f"{HYBRID_UPSTREAM_CAP_GBPS:.1f} Gbps (防热乒乓上游削峰)"}],
+                    "purpose": "防热乒乓协同降载：核心层上游削峰 (暂停向过热 B3 牵引)",
+                })
             if self.policies.scrub:
                 entries.append({
                     "id": "scrub-steer", "table": 0, "priority": 300, "cookie": "0x3e9",
@@ -579,6 +1076,8 @@ class SimEngine(NetworkEngine):
                 pps = int((self._residual_gbps + 0.4) * 82000)
             elif e["id"] == "scrub-steer":
                 pps = int(self._cleaned_gbps * 82000)
+            elif e["id"] == "hybrid-guard":
+                pps = int(min(atk.intensity_gbps, HYBRID_UPSTREAM_CAP_GBPS) * 82000)
             elif e["id"] == "micro-isolate":
                 pps = 48000 if self.scan.active else 0
             else:
@@ -606,6 +1105,7 @@ class SimEngine(NetworkEngine):
     def _clear_ddos(self) -> None:
         self.attack = Attack()
         self.policies.scrub = False
+        self.policies.hybrid_guard = False
         self.policies.meter_rate_gbps = None
         self._residual_gbps = 0.0
         self._offered_gbps = 0.0
@@ -620,6 +1120,7 @@ class SimEngine(NetworkEngine):
         self.policies.isolate = False
         self._scan_blocked = False
         self._auto_scan_elapsed = 0.0
+        self._scan_detect_window_s = 0.0
         self._clear_alert("scan")
 
     def _clear_link_failure(self) -> None:
@@ -639,6 +1140,8 @@ class SimEngine(NetworkEngine):
                 raise CommandRejected("bad_param", "攻击强度需在 0.1–100 Gbps")
             self._clear_scan()
             self._clear_link_failure()
+            self._passive_flip_cooldown_s = 99.0
+            self._passive_pingpong_count = 0
             was_active = self.attack.active
             host = topo.ACCESS[rack]["hosts"][0]
             self.attack = Attack(active=True, intensity_gbps=gbps,
@@ -647,11 +1150,13 @@ class SimEngine(NetworkEngine):
             if was_active:
                 self._auto_ddos_elapsed = 0.0
                 self._auto_meter_cooldown = 0.0
+                self.policies.hybrid_guard = False
                 if self.policies.scrub or self.policies.auto_pilot:
                     self.policies.scrub = False
                     self.policies.meter_rate_gbps = self.policies.meter_rate_gbps or 2.0
             else:
                 self.policies.scrub = False
+                self.policies.hybrid_guard = False
             return {"target_host": host, "target_rack": rack,
                     "port": topo.HOST_PORT[host][1],
                     "intensity_gbps": gbps}
@@ -709,6 +1214,7 @@ class SimEngine(NetworkEngine):
         if action == "mitigate_scrub":
             self.policies.scrub = bool(params.get("enabled", True))
             if self.policies.scrub:
+                self.policies.hybrid_guard = False
                 self.policies.meter_rate_gbps = None
             return {"scrub": self.policies.scrub,
                     "scrub_rack": "B3", "efficiency": SCRUB_EFFICIENCY}
@@ -726,9 +1232,21 @@ class SimEngine(NetworkEngine):
 
         if action == "set_auto_pilot":
             enabled = bool(params.get("enabled", True))
+            prev_pred = self.policies.predictive_mode
             self.policies.auto_pilot = enabled
+            if "predictive_mode" in params:
+                self.policies.predictive_mode = bool(params["predictive_mode"])
+            if "online_calibration" in params:
+                self.policies.online_calibration = bool(params["online_calibration"])
             if "thermal_threshold_c" in params:
                 self.policies.thermal_threshold_c = float(params["thermal_threshold_c"])
+            # Allow instant mid-attack A/B comparison when switching Predictive ON <-> Passive Baseline
+            if "predictive_mode" in params and self.policies.predictive_mode != prev_pred and self.attack.active:
+                self.policies.scrub = False
+                self.policies.hybrid_guard = False
+                self.policies.meter_rate_gbps = None
+                self._passive_flip_cooldown_s = 99.0
+                self._passive_pingpong_count = 0
             self._auto_ddos_elapsed = 0.0
             self._auto_meter_cooldown = 0.0
             self._auto_scan_elapsed = 0.0
@@ -736,13 +1254,25 @@ class SimEngine(NetworkEngine):
             if not enabled:
                 self.policies.auto_decision_reason = ""
             else:
+                mode_tag = "孪生前瞻推演" if self.policies.predictive_mode else "热阈值被动响应"
                 self.policies.auto_decision_reason = (
-                    f"[自动闭环护航已启用] 热保护红线 {self.policies.thermal_threshold_c:.1f}°C · 实时监控中"
+                    f"[自动闭环护航已启用 · {mode_tag}] 热保护红线 {self.policies.thermal_threshold_c:.1f}°C · 实时监控中"
                 )
             return {
                 "auto_pilot": self.policies.auto_pilot,
+                "predictive_mode": self.policies.predictive_mode,
                 "thermal_threshold_c": self.policies.thermal_threshold_c,
             }
+
+        if action == "set_rack_cooling":
+            rid = str(params.get("rack", "B3"))
+            if rid not in topo.RACK_IDS:
+                raise CommandRejected("bad_param", f"未知机柜 {rid}")
+            scale = float(params.get("airflow_scale", 1.0))
+            if not 0.5 <= scale <= 1.3:
+                raise CommandRejected("bad_param", "风量比例需在 0.5–1.3 之间")
+            self._plant_airflow_scale[rid] = scale
+            return {"rack": rid, "airflow_scale": scale}
 
         if action == "set_engine":
             name = str(params.get("engine", "sim"))

@@ -136,6 +136,8 @@ export function ServerRack42U({
         onSelect();
       }}
     >
+      {/* Rotatable physical rack body (Row A faces -Z into central Cold Aisle; Row B faces +Z) */}
+      <group rotation={[0, rack.row === "A" ? Math.PI : 0, 0]}>
       {/* 4 Adjustable Leveling Feet (sitting on y = 0 raised floor) */}
       {[
         [-RACK_W / 2 + 0.08, -RACK_D / 2 + 0.08],
@@ -183,15 +185,34 @@ export function ServerRack42U({
               roughnessMap={isThermal ? null : steelRough}
             />
           </mesh>
-          {/* Rear perforated panel */}
+          {/* Rear double-leaf perforated exhaust door */}
           <mesh position={[0, RACK_H / 2, -RACK_D / 2 + 0.025]} castShadow receiveShadow>
             <boxGeometry args={[RACK_W - 0.08, RACK_H, 0.05]} />
             <meshStandardMaterial
               color={isThermal ? "#cfd7e2" : "#171c22"}
+              bumpMap={isThermal ? null : hexTex.bumpMap}
+              bumpScale={0.008}
               roughness={bodyRough}
               metalness={bodyMetal}
             />
           </mesh>
+          {/* Rear double-door center mullion & exhaust status LED */}
+          {!isThermal && (
+            <>
+              <mesh position={[0, RACK_H / 2, -RACK_D / 2 - 0.003]}>
+                <boxGeometry args={[0.036, RACK_H - 0.08, 0.012]} />
+                <meshStandardMaterial color="#1f252d" roughness={0.45} metalness={0.55} />
+              </mesh>
+              <mesh position={[0, RACK_H - 0.022, -RACK_D / 2 - 0.002]}>
+                <boxGeometry args={[0.52, 0.016, 0.008]} />
+                <meshStandardMaterial
+                  color={accentColor}
+                  emissive={accentColor}
+                  emissiveIntensity={rack.status === "normal" ? 0.5 : 1.2}
+                />
+              </mesh>
+            </>
+          )}
           {/* Top roof cap */}
           <mesh position={[0, RACK_H - 0.025, 0]} castShadow receiveShadow>
             <boxGeometry args={[RACK_W, 0.05, RACK_D]} />
@@ -409,6 +430,7 @@ export function ServerRack42U({
           </mesh>
         </group>
       )}
+      </group>
 
       {/* Floating Minimal Engineering Callout */}
       <Html position={[0, RACK_H + 0.22, 0]} center zIndexRange={[4, 0]}>

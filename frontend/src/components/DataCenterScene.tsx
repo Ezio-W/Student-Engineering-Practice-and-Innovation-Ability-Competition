@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { ContactShadows, Environment, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
@@ -34,8 +34,21 @@ export function DataCenterScene({
   const [presetTrigger, setPresetTrigger] = useState(0);
   const [fpWaypoint, setFpWaypoint] = useState<FpWaypointKey>("entry");
   const [fpWaypointTrigger, setFpWaypointTrigger] = useState(0);
+  const [isPointerLocked, setIsPointerLocked] = useState(false);
+  const canvasElRef = useRef<HTMLCanvasElement | null>(null);
 
   const isFirstPerson = cameraMode === "firstPerson";
+
+  const lockPointerNow = useCallback(() => {
+    const dom = canvasElRef.current;
+    if (!dom || document.pointerLockElement === dom) return;
+    try {
+      const p = dom.requestPointerLock?.() as unknown as Promise<void> | undefined;
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch {
+      // ignore
+    }
+  }, []);
 
   // Keyboard shortcut 'V' toggles between Panoramic Overview and First-Person Walkthrough
   useEffect(() => {
@@ -43,12 +56,24 @@ export function DataCenterScene({
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (e.code === "KeyV") {
-        setCameraMode((prev) => (prev === "overview" ? "firstPerson" : "overview"));
+        setCameraMode((prev) => {
+          const next = prev === "overview" ? "firstPerson" : "overview";
+          if (next === "firstPerson") {
+            lockPointerNow();
+          } else if (document.pointerLockElement) {
+            try {
+              document.exitPointerLock?.();
+            } catch {
+              // ignore
+            }
+          }
+          return next;
+        });
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [lockPointerNow]);
 
   const handlePreset = (next: OverviewPreset) => {
     onResetCamera();
@@ -69,14 +94,18 @@ export function DataCenterScene({
       <Canvas
         shadows="percentage"
         dpr={[1, 2]}
-        camera={{ position: [11.6, 8.8, 12.0], fov: isFirstPerson ? 58 : 34 }}
+        camera={{ position: [8.8, 6.4, 9.2], fov: isFirstPerson ? 58 : 38 }}
         gl={{
           antialias: true,
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.06,
         }}
         onPointerMissed={() => {
-          if (!isFirstPerson) onResetCamera();
+          if (isFirstPerson) {
+            if (!isPointerLocked) lockPointerNow();
+          } else {
+            onResetCamera();
+          }
         }}
       >
         <color attach="background" args={["#1c232d"]} />
@@ -174,8 +203,21 @@ export function DataCenterScene({
           presetTrigger={presetTrigger}
           fpWaypoint={fpWaypoint}
           fpWaypointTrigger={fpWaypointTrigger}
+          onPointerLockChange={setIsPointerLocked}
+          onCanvasReady={(c) => {
+            canvasElRef.current = c;
+          }}
         />
       </Canvas>
+
+      {/* Subtle First-Person Crosshair when Pointer Locked */}
+      {isFirstPerson && isPointerLocked && (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+          <div className="flex h-4 w-4 items-center justify-center rounded-full border border-white/45 bg-black/15">
+            <div className="h-1 w-1 rounded-full bg-emerald-400/90" />
+          </div>
+        </div>
+      )}
 
       {/* Top-right Dual-Perspective Toggle + Presets / Waypoints */}
       <div className="absolute right-3 top-3 z-20 flex flex-col items-end gap-1.5">
@@ -198,6 +240,7 @@ export function DataCenterScene({
                 onResetCamera();
                 setCameraMode("firstPerson");
                 setFpWaypointTrigger((n) => n + 1);
+                lockPointerNow();
               }}
               className={`flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-semibold transition ${
                 isFirstPerson
@@ -262,6 +305,17 @@ export function DataCenterScene({
         <div className="pointer-events-none rounded bg-slate-900/75 px-2 py-0.5 text-[10px] text-slate-300">
           {isFirstPerson ? t("fpHint") : t("camHint")}
         </div>
+        {isFirstPerson && (
+          <div
+            className={`pointer-events-none rounded border px-2 py-0.5 text-[10px] font-medium backdrop-blur ${
+              isPointerLocked
+                ? "border-emerald-500/40 bg-emerald-950/75 text-emerald-200"
+                : "border-amber-500/40 bg-amber-950/75 text-amber-200"
+            }`}
+          >
+            {isPointerLocked ? t("fpCursorLocked") : t("fpCursorUnlocked")}
+          </div>
+        )}
       </div>
 
       {/* Bottom-left compact Legend */}

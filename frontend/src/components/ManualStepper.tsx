@@ -47,6 +47,7 @@ export function ManualStepper({
   const s3Text = (() => {
     if (scenario === "normal") return lang === "zh" ? "基础转发流表 (5条)" : "Base Fwd (5 rules)";
     if (scenario === "ddos") {
+      if (policies.hybrid_guard) return lang === "zh" ? "prio=320 防热乒乓协同" : "prio=320 Hybrid Guard";
       if (policies.divert_scrubber) return "prio=300 -> Rack-B3";
       if (policies.meter_rate_gbps !== null) return `Meter ${policies.meter_rate_gbps.toFixed(2)}G`;
       return lang === "zh" ? "待下发限速/清洗" : "Pending Policy";
@@ -59,18 +60,28 @@ export function ManualStepper({
 
   const fmtMttr = (s: number) => (s > 0 && s < 1.0 ? `${Math.round(s * 1000)}ms` : `${s.toFixed(1)}s`);
 
+  const s4ThermalFail =
+    scenario === "ddos" &&
+    policies.divert_scrubber &&
+    (liveCalc.b3_temp_out_c >= policies.thermal_threshold_c ||
+      liveCalc.a2_temp_out_c >= policies.thermal_threshold_c);
+
   const s4Text =
     scenario === "normal"
       ? `0.00% · RTT ${metrics.latency_ms.toFixed(2)}ms`
-      : stage === 4
-        ? `${liveCalc.peak_loss_pct.toFixed(1)}%→${metrics.packet_loss_pct.toFixed(1)}% (${fmtMttr(liveCalc.actual_mttr_s)})`
-        : `${lang === "zh" ? "峰值" : "Peak"} ${liveCalc.peak_loss_pct.toFixed(1)}% · ${fmtMttr(liveCalc.actual_mttr_s)}`;
+      : s4ThermalFail
+        ? lang === "zh"
+          ? `B3 过温 ${liveCalc.b3_temp_out_c.toFixed(1)}°C (热乒乓!)`
+          : `B3 Hot ${liveCalc.b3_temp_out_c.toFixed(1)}°C (Ping-Pong!)`
+        : stage === 4
+          ? `${liveCalc.peak_loss_pct.toFixed(1)}%→${metrics.packet_loss_pct.toFixed(1)}% (${fmtMttr(liveCalc.actual_mttr_s)})`
+          : `${lang === "zh" ? "峰值" : "Peak"} ${liveCalc.peak_loss_pct.toFixed(1)}% · ${fmtMttr(liveCalc.actual_mttr_s)}`;
 
   const steps = [
     { num: 1, title: t("step1Title"), detail: s1Text, done: stage >= 1, active: stage === 1 },
     { num: 2, title: t("step2Title"), detail: s2Text, done: stage >= 2, active: stage === 2 },
     { num: 3, title: t("step3Title"), detail: s3Text, done: stage >= 3, active: stage === 3 },
-    { num: 4, title: t("step4Title"), detail: s4Text, done: stage === 4, active: stage === 4 },
+    { num: 4, title: t("step4Title"), detail: s4Text, done: stage === 4 && !s4ThermalFail, active: stage === 4 },
   ];
 
   return (
@@ -79,11 +90,13 @@ export function ManualStepper({
         <div
           key={st.num}
           className={`relative flex items-center justify-between rounded-md border px-2.5 py-1.5 text-[11px] transition ${
-            st.done
-              ? st.num === 4 && stage === 4
-                ? "border-emerald-500/70 bg-emerald-950/40 text-emerald-100"
-                : "border-sky-500/60 bg-sky-950/35 text-slate-100"
-              : "border-slate-800 bg-slate-900/60 text-slate-400"
+            st.num === 4 && s4ThermalFail
+              ? "border-red-500/80 bg-red-950/55 text-red-100"
+              : st.done
+                ? st.num === 4 && stage === 4
+                  ? "border-emerald-500/70 bg-emerald-950/40 text-emerald-100"
+                  : "border-sky-500/60 bg-sky-950/35 text-slate-100"
+                : "border-slate-800 bg-slate-900/60 text-slate-400"
           }`}
         >
           <div className="min-w-0 flex-1">

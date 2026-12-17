@@ -66,7 +66,7 @@ export const FP_WAYPOINTS: Record<FpWaypointKey, FpWaypoint> = {
     lookAt: [-2.4, 1.25, -0.35],
   },
   rackA2: {
-    pos: [-0.20, 1.48, 4.35],
+    pos: [-0.20, 1.52, 0.25],
     lookAt: [-0.76, 1.22, 2.10],
   },
   crac: {

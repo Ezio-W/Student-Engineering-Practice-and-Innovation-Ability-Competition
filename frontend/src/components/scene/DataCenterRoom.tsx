@@ -619,7 +619,7 @@ export function DataCenterRoom({ viewMode, isFirstPerson, frontLabel, backLabel 
         />
       </mesh>
 
-      {/* Perforated cold-air floor tiles inside central cold aisle & Row A service aisle */}
+      {/* Perforated cold-air floor tiles strictly inside the central Cold Aisle Containment */}
       {[-2.28, -0.76, 0.76, 2.28].map((x) => (
         <group key={`perf-${x}`}>
           <mesh position={[x, 0.003, -0.68]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
@@ -634,17 +634,6 @@ export function DataCenterRoom({ viewMode, isFirstPerson, frontLabel, backLabel 
             />
           </mesh>
           <mesh position={[x, 0.003, 0.68]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-            <planeGeometry args={[0.72, 0.72]} />
-            <meshStandardMaterial
-              map={perfTex.map}
-              bumpMap={perfTex.bumpMap}
-              bumpScale={0.012}
-              color={isClay ? "#d4dce6" : "#ffffff"}
-              roughness={0.55}
-              metalness={0.25}
-            />
-          </mesh>
-          <mesh position={[x, 0.003, 3.18]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
             <planeGeometry args={[0.72, 0.72]} />
             <meshStandardMaterial
               map={perfTex.map}

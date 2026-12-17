@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="data:," />
+<title>校赛答辩 · 数字孪生与 SDN 驱动的数据中心东西向网络安全及弹性运维系统</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css" />
+<style>
+  :root {
+    --bg: #f8fafc;
+    --card: rgba(255, 255, 255, 0.90);
+    --ink: #0f172a;
+    --slate: #334155;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --cobalt: #0284c7;
+    --teal: #0d9488;
+    --crimson: #dc2626;
+    --amber: #d97706;
+    --violet: #7c3aed;
+    --ppt-blue: #2563eb;
+    --font-sans: "PingFang SC", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    --font-mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
+    font-family: var(--font-sans);
+    color: var(--ink);
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage { position: relative; width: 100vw; height: 100vh; overflow: hidden; cursor: pointer; }
+  canvas#bg-fx {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    z-index: 1; pointer-events: none;
+  }
+
+  .slide {
+    position: absolute; inset: 0; z-index: 2;
+    padding: 2.4vh 2.8vw 6.4vh 2.8vw;
+    display: flex; flex-direction: column; justify-content: space-between;
+    opacity: 0; pointer-events: none;
+    transform: perspective(1400px) translateY(22px) scale(0.985);
+    transition: opacity .45s cubic-bezier(.22,1,.36,1), transform .55s cubic-bezier(.22,1,.36,1);
+  }
+  .slide.active { opacity: 1; pointer-events: auto; transform: perspective(1400px) translateY(0) scale(1); }
+
+  /* Staggered reveal */
+  .slide.active .stagger { animation: riseIn .55s cubic-bezier(.22,1,.36,1) both; }
+  .slide.active .stagger.d1 { animation-delay: .05s; }
+  .slide.active .stagger.d2 { animation-delay: .12s; }
+  .slide.active .stagger.d3 { animation-delay: .19s; }
+  .slide.active .stagger.d4 { animation-delay: .26s; }
+  @keyframes riseIn {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Header */
+  .s-head {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    border-bottom: 2px solid rgba(203, 213, 225, 0.85); padding-bottom: 10px; margin-bottom: 14px; gap: 16px;
+  }
+  .eyebrow {
+    font-size: clamp(13.5px, 1.1vw, 17px); font-weight: 800; letter-spacing: 1px;
+    color: var(--cobalt); margin-bottom: 4px;
+  }
+  h1.main-t { font-size: clamp(36px, 3.7vw, 56px); font-weight: 800; line-height: 1.14; color: var(--ink); }
+  h2.page-t { font-size: clamp(28px, 2.75vw, 44px); font-weight: 800; line-height: 1.16; color: var(--ink); }
+  .page-tag {
+    background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8;
+    padding: 7px 16px; border-radius: 999px; font-size: 15px; font-weight: 700; white-space: nowrap;
+  }
+
+  /* Cards & Badges */
+  .card {
+    background: var(--card);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+  }
+  .card-teal { background: linear-gradient(135deg, rgba(240,253,250,0.92) 0%, rgba(239,246,255,0.92) 100%); border: 1px solid #99f6e4; }
+  .card-warm { background: linear-gradient(135deg, rgba(255,247,237,0.94) 0%, rgba(254,242,242,0.92) 100%); border: 1px solid #fed7aa; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 14px; border-radius: 999px; font-size: 14.5px; font-weight: 700; white-space: nowrap;
+  }
+  .b-blue { background: #e0f2fe; color: #0369a1; }
+  .b-teal { background: #ccfbf1; color: #0f766e; }
+  .b-red  { background: #fee2e2; color: #b91c1c; }
+  .b-amber{ background: #fef3c7; color: #b45309; }
+  .b-vio  { background: #ede9fe; color: #6d28d9; }
+  .mono { font-family: var(--font-mono); }
+
+  /* PowerPoint Blue Selection Box (8 handles) */
+  .ppt-select {
+    position: relative;
+    border: 2px solid var(--ppt-blue) !important;
+    box-shadow: 0 12px 32px rgba(37, 99, 235, 0.16) !important;
+  }
+  .ppt-select .h {
+    position: absolute; width: 9px; height: 9px;
+    background: #fff; border: 2px solid var(--ppt-blue); border-radius: 2px;
+  }
+  .ppt-select .h.tl { top: -5px; left: -5px; }
+  .ppt-select .h.tc { top: -5px; left: calc(50% - 4.5px); }
+  .ppt-select .h.tr { top: -5px; right: -5px; }
+  .ppt-select .h.ml { top: calc(50% - 4.5px); left: -5px; }
+  .ppt-select .h.mr { top: calc(50% - 4.5px); right: -5px; }
+  .ppt-select .h.bl { bottom: -5px; left: -5px; }
+  .ppt-select .h.bc { bottom: -5px; left: calc(50% - 4.5px); }
+  .ppt-select .h.br { bottom: -5px; right: -5px; }
+
+  /* Tables */
+  table.tbl { width: 100%; border-collapse: separate; border-spacing: 0 6px; }
+  table.tbl th {
+    background: #0f2942; color: #fff; padding: 11px 14px;
+    font-size: clamp(14px, 1.15vw, 17.5px); font-weight: 700; text-align: center;
+  }
+  table.tbl th:first-child { border-radius: 10px 0 0 10px; text-align: left; padding-left: 16px; }
+  table.tbl th:last-child  { border-radius: 0 10px 10px 0; }
+  table.tbl td {
+    background: rgba(248, 250, 252, 0.9); color: var(--ink); padding: 11px 14px;
+    font-size: clamp(14px, 1.15vw, 17.5px); font-weight: 600; text-align: center;
+    border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0;
+  }
+  table.tbl td:first-child { border-radius: 10px 0 0 10px; border-left: 1px solid #e2e8f0; text-align: left; padding-left: 16px; font-weight: 700; }
+  table.tbl td:last-child  { border-radius: 0 10px 10px 0; border-right: 1px solid #e2e8f0; }
+  table.tbl tr.best td { background: #ecfdf5; color: #065f46; font-weight: 800; border-color: #6ee7b7; }
+  table.tbl.tbl-compact { border-spacing: 0 4px; }
+  table.tbl.tbl-compact th,
+  table.tbl.tbl-compact td { padding: 7px 10px; font-size: clamp(13px, 1.02vw, 15.5px); white-space: nowrap; }
+  table.tbl.tbl-compact th:first-child,
+  table.tbl.tbl-compact td:first-child { padding-left: 12px; }
+
+  .p8-list { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; gap: 10px; list-style: none; padding: 0; margin: 4px 0; }
+  .p8-item {
+    background: rgba(255, 255, 255, 0.85); border: 1px solid #e2e8f0; border-radius: 10px;
+    padding: 12px 16px; font-size: clamp(17px, 1.4vw, 21px); font-weight: 700; color: var(--ink); line-height: 1.4;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .p8-dot { width: 9px; height: 9px; border-radius: 999px; flex-shrink: 0; }
+
+  /* Buttons & Launchers */
+  .btn-pill {
+    cursor: pointer; border: 1px solid #cbd5e1; background: #fff; color: var(--slate);
+    padding: 9px 18px; border-radius: 999px; white-space: nowrap;
+    font-family: var(--font-sans); font-size: clamp(14.5px, 1.15vw, 17px); font-weight: 700;
+    transition: all .18s ease;
+  }
+  .btn-pill:hover { border-color: var(--cobalt); color: var(--cobalt); transform: translateY(-1px); }
+  .btn-pill.active { background: #0f2942; border-color: #0f2942; color: #fff; box-shadow: 0 6px 16px rgba(15,41,66,0.2); }
+  .launch-btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; border-radius: 10px;
+    text-decoration: none; font-size: 17px; font-weight: 800; white-space: nowrap; transition: transform .18s ease;
+  }
+  .launch-btn:hover { transform: translateY(-2px); }
+  .launch-primary { background: #0284c7; color: #fff; box-shadow: 0 8px 20px rgba(2,132,199,0.28); }
+  .launch-secondary { background: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
+
+  /* Shot boxes with 3D lift + click-to-zoom */
+  .shot-box {
+    position: relative; overflow: hidden; border-radius: 12px;
+    border: 1px solid #cbd5e1; background: #0f172a; cursor: zoom-in;
+    transition: transform .28s cubic-bezier(.22,1,.36,1), box-shadow .28s ease;
+  }
+  .shot-box:hover { transform: translateY(-3px) scale(1.01); box-shadow: 0 14px 32px rgba(2,132,199,0.18); }
+  .shot-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .shot-cap {
+    position: absolute; left: 10px; bottom: 10px;
+    background: rgba(15, 23, 42, 0.85); color: #fff;
+    padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 700;
+  }
+
+  /* Animated bars on P6 */
+  .bar-track { height: 12px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+  .bar-fill { height: 100%; border-radius: 999px; width: 0%; transition: width .85s cubic-bezier(.22,1,.36,1); }
+
+  /* OpenFlow scanline highlight on P7 */
+  .of-row {
+    padding: 10px 14px; border-radius: 8px; font-size: clamp(14.5px, 1.18vw, 17.5px);
+    transition: transform .25s ease, box-shadow .25s ease;
+  }
+  .of-row.scan-hit {
+    transform: translateX(6px);
+    box-shadow: 0 4px 14px rgba(2, 132, 199, 0.16);
+  }
+  #of-ladder .of-row { padding: 6px 12px; font-size: clamp(13.5px, 1.04vw, 15.5px); }
+
+  /* Lightbox modal */
+  #lightbox {
+    position: fixed; inset: 0; z-index: 60;
+    background: rgba(15, 23, 42, 0.86); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center; padding: 3vh 4vw; cursor: zoom-out;
+  }
+  #lightbox.open { display: flex; }
+  #lightbox img { max-width: 100%; max-height: 90vh; border-radius: 14px; box-shadow: 0 24px 70px rgba(0,0,0,0.55); }
+
+  /* Bottom HUD & Top Progress */
+  #hud {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    z-index: 30; display: flex; align-items: center; gap: 8px;
+    padding: 6px 14px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(10px);
+    border: 1px solid #cbd5e1; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1);
+    font-size: 12px; color: var(--slate); transition: opacity .2s ease;
+  }
+  #hud.hidden { opacity: 0; pointer-events: none; }
+  #hud button {
+    background: #f1f5f9; border: 1px solid transparent; color: var(--ink);
+    border-radius: 999px; padding: 4px 10px; cursor: pointer;
+    font-size: 12px; font-weight: 700; white-space: nowrap;
+  }
+  #hud button:hover { border-color: var(--cobalt); color: var(--cobalt); }
+  #hud button.on { background: #0f2942; color: #fff; }
+  #progress {
+    position: fixed; top: 0; left: 0; height: 4px; z-index: 35;
+    background: linear-gradient(90deg, var(--cobalt), var(--teal));
+    transition: width .35s ease;
+  }
+
+  /* P2 2-Layer Underwater Dive Transition */
+  #p2-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  .p2-layer {
+    position: absolute; inset: 0;
+    transition: transform 0.78s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.56s ease, filter 0.56s ease;
+    will-change: transform, opacity;
+  }
+  #p2-above {
+    display: flex; flex-direction: column; justify-content: space-between; gap: 18px; padding-bottom: 4px;
+    opacity: 1; transform: translateY(0) scale(1); filter: blur(0); pointer-events: auto;
+  }
+  #p2-stage.is-dived #p2-above {
+    opacity: 0; transform: translateY(-110px) scale(0.95); filter: blur(4px); pointer-events: none;
+  }
+  #p2-below {
+    display: grid; grid-template-columns: 0.92fr 1.18fr; gap: 22px; align-items: stretch;
+    opacity: 0; transform: translateY(120px) scale(0.96); filter: blur(4px); pointer-events: none;
+  }
+  #p2-stage.is-dived #p2-below {
+    opacity: 1; transform: translateY(0) scale(1); filter: blur(0); pointer-events: auto;
+  }
+  #p2-below .p2-dive-card {
+    opacity: 0; transform: translateY(28px);
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.52s ease;
+  }
+  #p2-stage.is-dived .p2-dive-card { opacity: 1; transform: translateY(0); }
+  #p2-stage.is-dived .p2-dc1 { transition-delay: 0.08s; }
+  #p2-stage.is-dived .p2-dc2 { transition-delay: 0.16s; }
+  #p2-stage.is-dived .p2-dc3 { transition-delay: 0.24s; }
+  #p2-stage.is-dived .p2-dc4 { transition-delay: 0.32s; }
+  @keyframes p2Float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+  .p2-dive-cta {
+    background: linear-gradient(135deg, #0284c7, #0f172a) !important; color: #fff !important;
+    border-color: #0284c7 !important; box-shadow: 0 8px 20px rgba(2, 132, 199, 0.25);
+    animation: p2Float 2.4s ease-in-out infinite;
+  }
+  .p2-dive-cta:hover { filter: brightness(1.08); }
+
+  /* Offline KaTeX Math Rendering */
+  .math-box {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+    padding: 5px 12px; display: flex; flex-direction: column; gap: 2px; justify-content: center;
+    overflow-x: auto;
+  }
+  .math-box .katex-display { margin: 0.06em 0 !important; text-align: left !important; }
+  .math-box .katex { font-size: clamp(14.5px, 1.18vw, 17.5px) !important; color: #0f172a; }
+  .katex-inline .katex { font-size: 1.08em !important; }
+  .cite-line {
+    font-family: "Georgia", "Times New Roman", "Songti SC", "PingFang SC", serif;
+    font-size: 12px; color: #475569; font-weight: 400; line-height: 1.4;
+    margin-top: 8px; padding-top: 6px; border-top: 1px dashed #cbd5e1;
+  }
+  .ref-foot {
+    margin-top: 6px; padding-top: 5px; border-top: 1px dashed #cbd5e1;
+    font-family: "Georgia", "Times New Roman", "Songti SC", "PingFang SC", serif;
+    font-size: 11.5px; color: #475569; line-height: 1.38; font-weight: 400;
+  }
+  .ref-foot .ref-id {
+    font-family: var(--font-mono); font-weight: 700; color: var(--cobalt); margin-right: 4px;
+  }
+
+  @media print {
+    @page { size: landscape; margin: 0; }
+    body, #stage { overflow: visible; height: auto; background: #fff !important; }
+    .slide { position: relative !important; opacity: 1 !important; pointer-events: auto !important; transform: none !important; page-break-after: always; height: 100vh; }
+    #hud, #progress, canvas#bg-fx, #lightbox { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<div id="progress" style="width:12.5%;"></div>
+<div id="stage">
+  <canvas id="bg-fx"></canvas>
+
+  <!-- P1: Official Cover + 3D Parallax & Perspective Grid -->
+  <section class="slide active" data-idx="0" data-label="P1 · 封面定位">
+    <div style="display:grid; grid-template-columns:1.12fr 0.98fr; gap:36px; align-items:center; height:100%;">
+      <div style="display:flex; flex-direction:column; gap:22px;">
+        <div class="stagger d1">
+          <span class="badge b-blue" style="font-size:16px; padding:8px 18px;">2027年第十届中国大学生工程实践与创新能力大赛 · 工程场景数字化赛项</span>
+        </div>
+        <h1 class="main-t stagger d2">数字孪生与 SDN 驱动的<br/>数据中心东西向网络安全<br/>及弹性运维系统</h1>
+        <p class="stagger d3" style="font-size:clamp(20px,1.75vw,26px); color:var(--slate); line-height:1.55; font-weight:600;">
+          面向高密机房的 <span style="color:var(--cobalt); font-weight:800;">10 Hz 网-热-空三域耦合</span> 数字孪生闭环平台<br/>
+          <span style="font-size:clamp(16px,1.3vw,20px); color:var(--muted);">Three.js PBR 物理孪生 · 8 级 OpenFlow 1.3 · 0.89 ms 物理前瞻 · iPad 冷通道闭环</span>
+        </p>
+        <div class="stagger d4" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; margin-top:6px;">
+          <div class="card card-teal" style="padding:18px 20px;">
+            <div class="count-up" data-target="0.0" data-suffix=" s" data-dec="1" style="font-size:clamp(32px,3.0vw,46px); font-weight:800; color:var(--teal);">0.0 s</div>
+            <div style="font-size:16px; font-weight:700; color:var(--slate);">9G 热红线零越限</div>
+          </div>
+          <div class="card" style="padding:18px 20px;">
+            <div class="count-up" data-target="-21.9" data-suffix="%" data-dec="1" style="font-size:clamp(32px,3.0vw,46px); font-weight:800; color:var(--cobalt);">-21.9%</div>
+            <div style="font-size:16px; font-weight:700; color:var(--slate);">A2 功耗降 · PUE 1.281</div>
+          </div>
+          <div class="card" style="padding:18px 20px;">
+            <div class="count-up" data-target="24.4" data-suffix=" ms" data-dec="1" style="font-size:clamp(32px,3.0vw,46px); font-weight:800; color:#1d4ed8;">24.4 ms</div>
+            <div style="font-size:16px; font-weight:700; color:var(--slate);">OVS 流表快切下发</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="p1-tilt" class="card stagger d3" style="padding:16px; height:82vh; display:flex; flex-direction:column; gap:10px; will-change:transform;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:18px; font-weight:800;">192 m² 工业级 PBR 3D 数字孪生机房实景</span>
+          <span class="badge b-teal">10 Hz 实时闭环</span>
+        </div>
+        <div class="shot-box" style="flex:1;" onclick="zoomImg('assets/crop_01_room.png', event)">
+          <img src="assets/crop_01_room.png" alt="PBR 3D Room" />
+          <div class="shot-cap">2 Spine + 4 Leaf + 8 Host + Rack-B3 清洗柜 + 双 CRAC（点击放大）</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- P2: Waterline Dive + Blue Selection Box + DCN Gap Table -->
+  <section class="slide" data-idx="1" data-label="P2 · 问题与代差">
+    <div class="s-head">
+      <div>
+        <div class="eyebrow">PROBLEM DEFINITION · 评分锚点：问题定义 5%</div>
+        <h2 class="page-t" id="p2-title">水面之上：现行 SDN 网管一片绿，判定<span style="color:#15803d;">「已缓解」</span></h2>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <button class="btn-pill active" id="p2-btn-above" onclick="setP2Dive(false, event)">水面之上（网管视角）</button>
+        <button class="btn-pill" id="p2-btn-dive" onclick="setP2Dive(true, event)">潜入水下（热力真相）</button>
+        <span class="page-tag">P2 · 大厂 DCN 对标</span>
+      </div>
+    </div>
+
+    <div id="p2-stage">
+      <!-- Layer 1: Above Water (Current Commercial SDN NOC View) -->
+      <div id="p2-above" class="p2-layer">
+        <div style="flex:1.3; display:flex; flex-direction:column; justify-content:center; background:rgba(240,253,244,0.92); border:1.5px solid #86efac; border-radius:16px; padding:26px 30px; box-shadow:0 10px 30px rgba(21,128,61,0.06);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+            <span style="font-size:22px; font-weight:800; color:#15803d;">现行主流 SDN 网管控制台（9G DDoS + Meter 限流后）</span>
+            <span class="badge b-teal" style="font-size:15px; padding:6px 16px;">网管判定：业务已缓解 ✓</span>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:18px; text-align:center;">
+            <div style="background:#fff; border:1px solid #dcfce7; border-radius:14px; padding:24px 18px;">
+              <div class="mono" style="font-size:clamp(40px,3.8vw,56px); font-weight:900; color:#15803d;">1.32% ✓</div>
+              <div style="font-size:18.5px; font-weight:800; color:var(--ink); margin-top:6px;">9G Meter 业务丢包</div>
+              <div style="font-size:15px; color:var(--slate); margin-top:4px;">&lt; 2% SLA 达标 · 控制器停止升级</div>
+            </div>
+            <div style="background:#fff; border:1px solid #dcfce7; border-radius:14px; padding:24px 18px;">
+              <div class="mono" style="font-size:clamp(40px,3.8vw,56px); font-weight:900; color:#15803d;">2.1 ms ✓</div>
+              <div style="font-size:18.5px; font-weight:800; color:var(--ink); margin-top:6px;">跨机柜 RTT 时延</div>
+              <div style="font-size:15px; color:var(--slate); margin-top:4px;">转发平面平稳 · 逻辑链路无抖动</div>
+            </div>
+            <div style="background:#fff; border:1px solid #dcfce7; border-radius:14px; padding:24px 18px;">
+              <div class="mono" style="font-size:clamp(40px,3.8vw,56px); font-weight:900; color:#15803d;">UP ✓</div>
+              <div style="font-size:18.5px; font-weight:800; color:var(--ink); margin-top:6px;">Spine-Leaf 链路在线</div>
+              <div style="font-size:15px; color:var(--slate); margin-top:4px;">2 Spine + 4 Leaf 端口状态全绿</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="flex:0.9; display:grid; grid-template-columns:repeat(3, 1fr); gap:18px; align-items:stretch;">
+          <div class="card" style="padding:18px 22px; border-top:4px solid #22c55e; display:flex; flex-direction:column; justify-content:center;">
+            <div style="font-size:21px; font-weight:800; color:var(--ink);">网络侧停手</div>
+            <p style="font-size:17px; color:var(--slate); margin-top:6px; line-height:1.5;">仅看接口丢包与吞吐，未接入机柜实时热裕量。</p>
+            <div class="cite-line">文献依据：Zhang, W. 等, <i>IEEE COMST</i> 2016 (ICT-制冷长期分域优化)；RFC 8955 / 3882 (传统 DDoS 仅基于流量特征处置)</div>
+          </div>
+          <div class="card" style="padding:18px 22px; border-top:4px solid #0ea5e9; display:flex; flex-direction:column; justify-content:center;">
+            <div style="font-size:21px; font-weight:800; color:var(--ink);">运维侧查表</div>
+            <p style="font-size:17px; color:var(--slate); margin-top:6px; line-height:1.5;">逻辑 VRF/IP 与 42U 物理端口靠 CMDB 人工对照。</p>
+            <div class="cite-line">调研依据：Uptime Institute 近年全球数据中心调研 (DCIM 多停留在监控告警，与网络转发长期两张皮)</div>
+          </div>
+          <div class="card" style="padding:18px 22px; border-top:4px solid #8b5cf6; display:flex; flex-direction:column; justify-content:center;">
+            <div style="font-size:21px; font-weight:800; color:var(--ink);">迁移侧盲跳</div>
+            <p style="font-size:17px; color:var(--slate); margin-top:6px; line-height:1.5;">清洗中心仅看流量特征，不感知清洗柜散热降额。</p>
+            <div class="cite-line">文献依据：<i>Poseidon</i>, NDSS 2020 (清洗调度仅按流量规则，未将目标清洗柜散热余量纳入决策)</div>
+          </div>
+        </div>
+
+        <div style="padding:18px 24px; border-radius:14px; border:1.5px dashed rgba(220,38,38,0.45); background:linear-gradient(90deg, rgba(254,242,242,0.92), rgba(224,242,254,0.90)); display:flex; justify-content:space-between; align-items:center; gap:16px;">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <span class="badge b-red">水面之下暗流涌动</span>
+            <span style="font-size:17.5px; font-weight:700; color:#7f1d1d;">网络指标全绿的背后，物理机柜正在逼近过温红线</span>
+          </div>
+          <button class="btn-pill p2-dive-cta" style="padding:11px 24px; font-size:16.5px;" onclick="setP2Dive(true, event)">↓ 潜入水下，揭开热力真相</button>
+        </div>
+      </div>
+
+      <!-- Layer 2: Below Water (Hidden Thermal Reef & 3 Industry Pain Points) -->
+      <div id="p2-below" class="p2-layer">
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div id="p2-reef" class="card ppt-select p2-dive-card p2-dc1" style="padding:18px 22px; background:rgba(255,255,255,0.96); flex:1; display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+            <span class="h tl"></span><span class="h tc"></span><span class="h tr"></span>
+            <span class="h ml"></span><span class="h mr"></span>
+            <span class="h bl"></span><span class="h bc"></span><span class="h br"></span>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:22px; font-weight:800; color:var(--crimson);">物理热暗礁实测</span>
+              <span class="badge b-red">持续越限风险</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:12px; flex:1;">
+              <div style="flex:1; display:flex; flex-direction:column; justify-content:center; background:#fef2f2; border:1px solid #fecaca; border-radius:12px; padding:15px 18px;">
+                <div style="display:flex; justify-content:space-between; align-items:baseline;">
+                  <span class="mono" style="font-size:clamp(34px,3.2vw,48px); font-weight:900; color:var(--crimson);">34.39°C</span>
+                  <span class="badge b-red">纯 Meter 越线 54.2 s</span>
+                </div>
+                <p style="font-size:16px; color:#7f1d1d; margin-top:6px; line-height:1.48;">
+                  残余高包频洪泛压满 Rack-A2 主机 NIC/CPU，纯网络指标完全失明。
+                </p>
+              </div>
+              <div style="flex:1; display:flex; flex-direction:column; justify-content:center; background:#fff7ed; border:1px solid #fed7aa; border-radius:12px; padding:15px 18px;">
+                <div style="display:flex; justify-content:space-between; align-items:baseline;">
+                  <span class="mono" style="font-size:clamp(34px,3.2vw,48px); font-weight:900; color:var(--amber);">35.61°C</span>
+                  <span class="badge b-amber">A2↔B3 热乒乓 54.3 s</span>
+                </div>
+                <p style="font-size:16px; color:#7c2d12; margin-top:6px; line-height:1.48;">
+                  B3 散热降额 -25% 时盲目牵引，把热量甩给清洗柜引发双柜来回振荡。
+                </p>
+              </div>
+            </div>
+            <div style="font-size:12px; color:var(--muted); font-weight:500; line-height:1.35;">
+              物理与能耗基准：ASHRAE TC 9.9 显热方程 · Dell R760 SPECpower · Cisco Nexus 93180 · Moore 等, <i>USENIX ATC'05</i>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:6px; border-top:1px dashed #fecaca;">
+              <span class="mono" style="font-size:14.5px; font-weight:700; color:#b91c1c;">ASHRAE TC9.9 预警红线：33.8°C</span>
+              <button class="btn-pill" style="padding:7px 16px; font-size:15px;" onclick="setP2Dive(false, event)">↑ 返回水面之上</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:11px; justify-content:space-between;">
+          <div class="card p2-dive-card p2-dc1" style="padding:14px 20px; border-left:5px solid var(--crimson); flex:1; display:flex; flex-direction:column; justify-content:center;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:21px; font-weight:800;">1. 网-热分域割裂（热暗礁）</span>
+              <span class="badge b-red">NDSS'18 · SIGMETRICS'17</span>
+            </div>
+            <p style="font-size:16.5px; color:var(--slate); line-height:1.48; margin-top:6px;">
+              SDN 只管端口丢包，DCIM 只管抄表告警。9G 洪泛限速后残余包频压满 NIC/CPU，仍把 Rack-A2 推过 ASHRAE 热红线。
+            </p>
+            <div class="cite-line">论文考据：Gao 等, <i>SIGMETRICS'17</i> (<span class="mono">DOI:10.1145/3078505.3078545</span>) &amp; <i>NDSS'18</i> (<span class="mono">DOI:10.14722/ndss.2018.23165</span>)；Xu 等, <i>NDSS'14</i>；Islam, Ren &amp; Wierman, <i>ACM CCS'17/18</i>；Palmieri 等, <i>J. Supercomputing'15</i></div>
+          </div>
+
+          <div class="card p2-dive-card p2-dc2" style="padding:14px 20px; border-left:5px solid var(--amber); flex:1; display:flex; flex-direction:column; justify-content:center;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:21px; font-weight:800;">2. 事后救火与热乒乓盲区</span>
+              <span class="badge b-amber">缺反事实推演</span>
+            </div>
+            <p style="font-size:16.5px; color:var(--slate); line-height:1.48; margin-top:6px;">
+              被动温度计只能事后亡羊补牢；清洗柜散热降额 -25% 时盲目牵引，必触发 <b>A2 ↔ B3</b> 来回过温振荡（<b>54.3 s</b>）。
+            </p>
+            <div class="cite-line">论文考据：Zhang, W. 等, <i>IEEE COMST'16</i> (18(3):1596–1616)；Ilager &amp; Buyya, <span class="mono">arXiv:2107.02342</span> (2021)；Uptime Institute 全球宕机分析</div>
+          </div>
+
+          <div class="card p2-dive-card p2-dc3" style="padding:14px 20px; border-left:5px solid var(--violet); flex:1; display:flex; flex-direction:column; justify-content:center;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:21px; font-weight:800;">3. 工具链分叉与 42U 断层</span>
+              <span class="badge b-vio">Forward / 6SigmaDCX 互不跨界</span>
+            </div>
+            <p style="font-size:16.5px; color:var(--slate); line-height:1.48; margin-top:6px;">
+              网络数字孪生不解热方程，热场仿真不下发 OpenFlow；逻辑 IP 与 42U 物理端口靠 CMDB 人工对照易误拔。
+            </p>
+            <div class="cite-line">论文考据：网络孪生 Forward Networks / IRTF NMRG NDT / Batfish (<i>NSDI'15</i>) / Minesweeper (<i>SIGCOMM'17</i>) vs 热场仿真 Cadence Reality DC (<i>6SigmaDCX</i>) / Yuan 等 (<i>Applied Sciences'25</i>)</div>
+          </div>
+
+          <div class="card-teal card p2-dive-card p2-dc4" style="padding:14px 18px; font-size:15.5px; color:#0f2942; font-weight:600; display:flex; justify-content:space-between; align-items:center;">
+            <span><b>诚实口径：</b>商用 SDN 可编程二次开发，差距在现行架构<b>未内置</b>跨域热前瞻闭环。</span>
+            <button class="btn-pill" style="padding:6px 14px; font-size:14px;" onclick="event.stopPropagation(); show(10)">文献与边界见 A3 →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- P3: Unified Architecture + Live Fiber Streams -->
+  <section class="slide" data-idx="2" data-label="P3 · 总体架构">
+    <div class="s-head">
+      <div>
+        <div class="eyebrow">ARCHITECTURE &amp; STACK · 评分锚点：契合度 10% + 专业性</div>
+        <h2 class="page-t">网-热-空三域耦合架构：单协议同源 + 双引擎一键热切换</h2>
+      </div>
+      <span class="page-tag">P3 · 2 Spine + 4 Leaf + 8 Host + B3/B4</span>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:16px; flex:1; justify-content:space-between;">
+      <div class="card stagger d1" style="flex:1; padding:20px 26px; display:flex; justify-content:space-between; align-items:center; gap:20px;">
+        <div>
+          <span class="badge b-blue" style="margin-bottom:8px;">1. 双端协同交互层（React + Three.js PBR + ECharts）</span>
+          <div style="font-size:clamp(22px,1.9vw,28px); font-weight:800;">PC 3D 数字孪生大屏 (<span class="mono">/twin</span>) &nbsp;↔&nbsp; 离线扫码 iPad 现场端 (<span class="mono">/pad</span>)</div>
+        </div>
+        <div style="text-align:right; font-size:16.5px; color:var(--slate); font-weight:600; line-height:1.55;">
+          本地打包 <b>0 外网请求</b> · 扫码自动关窗<br/><span class="mono">ui_sync</span> 互斥锁定
+        </div>
+      </div>
+
+      <div class="card card-teal stagger d2" style="flex:1; padding:20px 26px; display:flex; justify-content:space-between; align-items:center; gap:20px;">
+        <div>
+          <span class="badge b-teal" style="margin-bottom:8px;">2. 实时计算网关内核（FastAPI + WebSocket · dcn-twin/1.0 · 10 Hz）</span>
+          <div style="font-size:clamp(22px,1.9vw,28px); font-weight:800;">网络快环 (0.4s Meter / 24.4ms 快切) &nbsp;+&nbsp; 热力慢环 (0.89ms 前瞻 · 自校准 · 硬联锁)</div>
+        </div>
+        <div style="text-align:right; font-size:16.5px; color:#0f766e; font-weight:700; line-height:1.55;">
+          前端大屏与 <span class="mono">run_ablation.py</span><br/>复用同一套 SimEngine 代码
+        </div>
+      </div>
+
+      <div class="stagger d3" style="flex:1.15; display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:stretch;">
+        <div id="p3-sim" class="card btn-pill active" style="border-radius:16px; padding:20px 24px; text-align:left; background:rgba(255,255,255,0.94); color:var(--ink); border:2px solid var(--cobalt); display:flex; flex-direction:column; justify-content:center;" onclick="selectEng('sim', event)">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:22px; font-weight:800;">3A. Python 白盒仿真引擎（默认/兜底）</span>
+            <span class="badge b-blue">点击切换光流 · 10 Hz</span>
+          </div>
+          <p style="font-size:17px; color:var(--slate); margin-top:10px; font-weight:500; line-height:1.55; white-space:normal;">
+            全公式透明可解释（显热方程 + Moore'05 COP + 完整 8 级 OpenFlow 1.3 栈），现场无 VM 时 100% 稳定兜底。
+          </p>
+        </div>
+        <div id="p3-vm" class="card btn-pill" style="border-radius:16px; padding:20px 24px; text-align:left; background:rgba(255,255,255,0.94); color:var(--ink); border:2px solid var(--border); display:flex; flex-direction:column; justify-content:center;" onclick="selectEng('vm', event)">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:22px; font-weight:800;">3B. Ubuntu VM 真机引擎（NetworkEngine 热切换）</span>
+            <span class="badge b-teal">OVS 3.3.9 + Mininet</span>
+          </div>
+          <p style="font-size:17px; color:var(--slate); margin-top:10px; font-weight:500; line-height:1.55; white-space:normal;">
+            真实 Linux Namespaces + <span class="mono">ovs-ofctl -O OpenFlow13</span>；<span class="mono">mnexec -a</span> 解决并发锁死、<span class="mono">policy_epoch</span> 无损复位。
+          </p>
+        </div>
+      </div>
+
+      <div class="card stagger d4" style="padding:14px 22px; background:rgba(248,250,252,0.92); font-size:15.5px; color:var(--slate); display:grid; grid-template-columns:1fr 1fr; gap:8px 24px;">
+        <span><b>① 求解选型：</b>物理白盒 (0.89ms) vs CFD(分钟级)/黑盒(缺样本)</span>
+        <span><b>② 控制选型：</b>主动 8 级 OF1.3 vs Ryu 反应式/ASIC 绑定</span>
+        <span><b>③ 交互选型：</b>Web+扫码 iPad vs 重型 Unity/UE</span>
+        <span><b>④ 拓扑选型：</b>8 柜最小完备对照（2 Spine / 2 Host/柜 / B3）</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- P4: First-Principles Math + Spring-Morphed Archery Lookahead Rays -->
+  <section class="slide" data-idx="3" data-label="P4 · 原理与前瞻">
+    <div class="s-head">
+      <div>
+        <div class="eyebrow">ENGINEERING RIGOR · 评分锚点：工程知识体系专业性 20%（最高单项）</div>
+        <h2 class="page-t">第一性原理网-热耦合模型 + 0.89 ms 三策略前瞻闭环</h2>
+      </div>
+      <span class="page-tag">P4 · 学术公式 + 60fps 弹性前瞻射线</span>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1.02fr 1.08fr; gap:22px; flex:1; min-height:0;">
+      <div style="display:flex; flex-direction:column; gap:9px; justify-content:space-between;">
+        <div class="card stagger d1" style="flex:1; display:flex; flex-direction:column; justify-content:center; padding:11px 16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+            <span style="font-size:17.5px; font-weight:800; color:var(--cobalt);">1. ASHRAE TC 9.9 显热方程与指数欧拉热惯性</span>
+            <span class="badge b-blue"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>T</mi><mtext>in</mtext></msub><mo>=</mo><msup><mn>24.0</mn><mo lspace="0em" rspace="0em">∘</mo></msup><mtext>C</mtext></mrow><annotation encoding="application/x-tex">T_{\text{in}}=24.0^{\circ}\text{C}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">in</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord">24.</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6741em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">∘</span></span></span></span></span></span></span></span></span><span class="mord text"><span class="mord">C</span></span></span></span></span> · dt = 0.1 s</span>
+          </div>
+          <div class="math-box">
+            <span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>T</mi><mtext>out</mtext></msub><mo>=</mo><msub><mi>T</mi><mtext>in</mtext></msub><mo>+</mo><mfrac><msub><mi>P</mi><mtext>rack</mtext></msub><mrow><mi>ρ</mi><mtext> </mtext><msub><mi>c</mi><mi>p</mi></msub><mtext> </mtext><mover accent="true"><mi>V</mi><mo>˙</mo></mover></mrow></mfrac><mo separator="true">,</mo><mspace width="1em"/><msub><mi>G</mi><mtext>th</mtext></msub><mo>=</mo><mn>0.1471</mn><mtext>  </mtext><mtext>kW/K</mtext></mrow><annotation encoding="application/x-tex">T_{\text{out}} = T_{\text{in}} + \frac{P_{\text{rack}}}{\rho\,c_p\,\dot{V}},\quad G_{\text{th}} = 0.1471\;\text{kW/K}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">out</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">in</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.4566em;vertical-align:-1.0963em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.1898em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">ρ</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">p</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9202em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.2222em;">V</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1389em;"><span class="mord">˙</span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">rack</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.0963em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:1em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">G</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">th</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">0.1471</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord text"><span class="mord">kW/K</span></span></span></span></span></span>
+            <span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>T</mi><mo stretchy="false">(</mo><mi>t</mi><mo>+</mo><mi mathvariant="normal">Δ</mi><mi>t</mi><mo stretchy="false">)</mo><mo>=</mo><mi>T</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo>+</mo><mrow><mo fence="true">(</mo><mn>1</mn><mo>−</mo><msup><mi>e</mi><mrow><mo>−</mo><mi mathvariant="normal">Δ</mi><mi>t</mi><mi mathvariant="normal">/</mi><mi>τ</mi></mrow></msup><mo fence="true">)</mo></mrow><mtext> ⁣</mtext><mrow><mo fence="true">(</mo><msub><mi>T</mi><mtext>ss</mtext></msub><mo>−</mo><mi>T</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo fence="true">)</mo></mrow><mo separator="true">,</mo><mspace width="1em"/><mi>τ</mi><mo>∈</mo><mo stretchy="false">{</mo><mn>0.80</mn><mo separator="true">,</mo><mtext>  </mtext><mn>1.25</mn><mo stretchy="false">}</mo><mtext> </mtext><mtext>s</mtext></mrow><annotation encoding="application/x-tex">T(t+\Delta t) = T(t) + \left(1 - e^{-\Delta t/\tau}\right)\!\left(T_{\text{ss}} - T(t)\right),\quad \tau \in \{0.80,\;1.25\}\,\text{s}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mopen">(</span><span class="mord mathnormal">t</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">Δ</span><span class="mord mathnormal">t</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mopen">(</span><span class="mord mathnormal">t</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.8em;vertical-align:-0.65em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size2">(</span></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">Δ</span><span class="mord mathnormal mtight">t</span><span class="mord mtight">/</span><span class="mord mathnormal mtight" style="margin-right:0.1132em;">τ</span></span></span></span></span></span></span></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size2">)</span></span></span><span class="mspace" style="margin-right:-0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">ss</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mopen">(</span><span class="mord mathnormal">t</span><span class="mclose">)</span><span class="mclose delimcenter" style="top:0em;">)</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mpunct">,</span><span class="mspace" style="margin-right:1em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">{</span><span class="mord">0.80</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1.25</span><span class="mclose">}</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord text"><span class="mord">s</span></span></span></span></span></span>
+          </div>
+          <div class="ref-foot"><span class="ref-id">[1]</span>ASHRAE TC 9.9, “Thermal Guidelines for Data Processing Environments,” 5th ed., <i>ASHRAE</i>, 2021 (ρ=1.18 kg/m³, c<sub>p</sub>=1.005 kJ/(kg·K), V̇=0.124 m³/s).</div>
+        </div>
+
+        <div class="card stagger d2" style="flex:1; display:flex; flex-direction:column; justify-content:center; padding:11px 16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+            <span style="font-size:17.5px; font-weight:800; color:var(--teal);">2. 公开硬件功耗基准与能量守恒转移</span>
+            <span class="badge b-teal">非手捏系数</span>
+          </div>
+          <div class="math-box">
+            <span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>P</mi><mtext>srv</mtext></msub><mo stretchy="false">(</mo><mi>G</mi><mo stretchy="false">)</mo><mo>=</mo><mn>251</mn><mo>+</mo><mn>499</mn><mo>⋅</mo><mi>min</mi><mo>⁡</mo><mtext> ⁣</mtext><mrow><mo fence="true">(</mo><mn>1</mn><mo separator="true">,</mo><mtext> </mtext><mfrac><mi>G</mi><mn>2.5</mn></mfrac><mo fence="true">)</mo></mrow><mtext> </mtext><mtext>W</mtext><mspace width="1em"/><mo stretchy="false">(</mo><mtext>Dell R760</mtext><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">P_{\text{srv}}(G) = 251 + 499\cdot\min\!\left(1,\,\frac{G}{2.5}\right)\,\text{W}\quad(\text{Dell R760})</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">srv</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">G</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">251</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">499</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.4em;vertical-align:-0.95em;"></span><span class="mop">min</span><span class="mspace" style="margin-right:-0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">(</span></span><span class="mord">1</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">2.5</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">G</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">)</span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord text"><span class="mord">W</span></span><span class="mspace" style="margin-right:1em;"></span><span class="mopen">(</span><span class="mord text"><span class="mord">Dell R760</span></span><span class="mclose">)</span></span></span></span></span>
+            <span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>P</mi><mtext>ToR</mtext></msub><mo>∈</mo><mo stretchy="false">[</mo><mn>375</mn><mo separator="true">,</mo><mtext> </mtext><mn>600</mn><mo stretchy="false">]</mo><mtext> </mtext><mtext>W</mtext><mtext>  </mtext><mo stretchy="false">(</mo><mtext>Nexus 93180</mtext><mo stretchy="false">)</mo><mo separator="true">,</mo><mspace width="1em"/><msub><mi>P</mi><mtext>B3</mtext></msub><mo stretchy="false">(</mo><mi>G</mi><mo stretchy="false">)</mo><mo>=</mo><mn>600</mn><mo>+</mo><mn>12.5</mn><mtext> </mtext><mi>G</mi><mtext> </mtext><mtext>W</mtext></mrow><annotation encoding="application/x-tex">P_{\text{ToR}} \in [375,\,600]\,\text{W}\;(\text{Nexus 93180}),\quad P_{\text{B3}}(G) = 600 + 12.5\,G\,\text{W}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">ToR</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">375</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">600</span><span class="mclose">]</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord text"><span class="mord">W</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mopen">(</span><span class="mord text"><span class="mord">Nexus 93180</span></span><span class="mclose">)</span><span class="mpunct">,</span><span class="mspace" style="margin-right:1em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">B3</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">G</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">600</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord">12.5</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">G</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord text"><span class="mord">W</span></span></span></span></span></span>
+          </div>
+          <div class="ref-foot">
+            <div><span class="ref-id">[2]</span>SPECpower_ssj2008, <i>Dell PowerEdge R760 Official Benchmark</i> (251–750 W); Cisco Systems, <i>Nexus 93180YC-FX3 Data Sheet</i> (375–600 W).</div>
+            <div><span class="ref-id">[3]</span>M. Zhang et al., “Poseidon: Mitigating Volumetric DDoS Attacks with Programmable Switches,” in <i>Proc. NDSS</i>, 2020, Table I (600 W / 48 Gbps 换算 12.5 W/Gbps).</div>
+          </div>
+        </div>
+
+        <div class="card stagger d3" style="flex:1; display:flex; flex-direction:column; justify-content:center; padding:11px 16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+            <span style="font-size:17.5px; font-weight:800; color:#1d4ed8;">3. Moore et al. (ATC 2005) CRAC COP 与 PUE</span>
+            <span class="badge b-blue">HP Labs UDC</span>
+          </div>
+          <div class="math-box">
+            <span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>COP</mtext><mo stretchy="false">(</mo><msub><mi>T</mi><mtext>sup</mtext></msub><mo stretchy="false">)</mo><mo>=</mo><mn>0.0068</mn><mtext> </mtext><msubsup><mi>T</mi><mtext>sup</mtext><mn>2</mn></msubsup><mo>+</mo><mn>0.0008</mn><mtext> </mtext><msub><mi>T</mi><mtext>sup</mtext></msub><mo>+</mo><mn>0.458</mn></mrow><annotation encoding="application/x-tex">\text{COP}(T_{\text{sup}}) = 0.0068\,T_{\text{sup}}^{2} + 0.0008\,T_{\text{sup}} + 0.458</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord text"><span class="mord">COP</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">sup</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2472em;vertical-align:-0.3831em;"></span><span class="mord">0.0068</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-2.453em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">sup</span></span></span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">2</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3831em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord">0.0008</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">sup</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.458</span></span></span></span></span>
+            <span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>PUE</mtext><mo>=</mo><mi mathvariant="normal">clip</mi><mo>⁡</mo><mtext> ⁣</mtext><mrow><mo fence="true">(</mo><mn>1</mn><mo>+</mo><mfrac><mn>1</mn><mrow><mtext>COP</mtext><mo stretchy="false">(</mo><msub><mi>T</mi><mtext>sup</mtext></msub><mo stretchy="false">)</mo></mrow></mfrac><mo>+</mo><mn>0.05</mn><mo separator="true">,</mo><mtext>  </mtext><mn>1.20</mn><mo separator="true">,</mo><mtext>  </mtext><mn>1.90</mn><mo fence="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\text{PUE} = \operatorname{clip}\!\left(1 + \frac{1}{\text{COP}(T_{\text{sup}})} + 0.05,\; 1.20,\; 1.90\right)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord">PUE</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.4221em;vertical-align:-0.9721em;"></span><span class="mop"><span class="mord mathrm">clip</span></span><span class="mspace" style="margin-right:-0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">(</span></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord text"><span class="mord">COP</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">sup</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.9721em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">0.05</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1.20</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1.90</span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">)</span></span></span></span></span></span></span>
+          </div>
+          <div class="ref-foot"><span class="ref-id">[4]</span>J. Moore, J. Chase, P. Ranganathan, and R. Sharma, “Making Scheduling ‘Cool’: Temperature-Aware Workload Placement in Data Centers,” in <i>Proc. USENIX ATC</i>, 2005, pp. 61–75 (HP Labs UDC).</div>
+        </div>
+
+        <div class="card card-teal stagger d4" style="padding:10px 16px; font-size:14.5px; line-height:1.5; color:#0f2942; font-weight:600;">
+          <b>快慢双闭环：</b>快环每 <b>0.4 s</b> 收敛 Meter 至 1.52G 止血；慢环 <b>0.89 ms</b> 并行推演 30s 三策略（含收敛动态与在线 <span class="katex-inline"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover accent="true"><mi>G</mi><mo>^</mo></mover><mtext>th</mtext></msub></mrow><annotation encoding="application/x-tex">\hat{G}_{\text{th}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0968em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9468em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">G</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1667em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">th</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span> 自校准），并常驻不依赖预测的<b>实测硬联锁 (≥33.8°C)</b>。
+        </div>
+      </div>
+
+      <div class="card stagger d2" style="padding:18px 22px; display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:20px; font-weight:800;">交互实验室：0.89 ms 偏转预测射线</span>
+          <span id="p4-badge" class="badge b-teal">9G 重载：0.0 s 零越限</span>
+        </div>
+
+        <div style="position:relative; flex:1; background:#fafaf9; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden;">
+          <canvas id="p4-canvas" style="width:100%; height:100%; display:block;"></canvas>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-pill" id="p4-3g" onclick="setP4('3g', event)">① 3G 轻载（省清洗）</button>
+          <button class="btn-pill active" id="p4-9g" onclick="setP4('9g', event)">② 9G 重载（零越限）</button>
+          <button class="btn-pill" id="p4-pp" onclick="setP4('pp', event)">③ B3 降额 -25%（防热乒乓）</button>
+        </div>
+        <div id="p4-note" style="font-size:16px; font-weight:700; color:var(--teal); background:#f0fdfa; padding:12px 16px; border-radius:10px; border:1px solid #99f6e4;">
+          结论：9G 下在 A2 仅 ~33.2°C 时抢先迁至 B3，峰值压至 33.20°C（功耗 -21.9%），B3 真实升温至 32.71°C。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- P5: Real Screenshots (Click-to-Zoom Lightbox) & Live Demo -->
+  <section class="slide" data-idx="4" data-label="P5 · 实景与演示">
+    <div class="s-head">
+      <div>
+        <div class="eyebrow">INTERACTION &amp; DEMO · 评分锚点：交互体验 30%</div>
+        <h2 class="page-t">去游戏化双端实景（点击可放大）+ 2 分 30 秒现场演示路径</h2>
+      </div>
+      <span class="page-tag">P5 · 裁切高清实机视口</span>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:18px; flex:1; min-height:0;">
+      <div class="card stagger d1" style="padding:16px; display:flex; flex-direction:column; gap:10px;">
+        <div style="font-size:19px; font-weight:800;">① GB 50174 冷热通道 + 30s 前瞻 HUD</div>
+        <div class="shot-box" style="flex:1;" onclick="zoomImg('assets/crop_01_room.png?v=2', event)">
+          <img src="assets/crop_01_room.png?v=2" alt="Room" />
+          <div class="shot-cap">A/B 排面对面封闭冷通道 · 30s 轨迹 HUD</div>
+        </div>
+        <div style="font-size:16px; color:var(--slate); font-weight:600; line-height:1.45;">面对面冷通道进风 + 背面排热，全景 ↔ 第一人称漫游</div>
+      </div>
+
+      <div class="card stagger d2" style="padding:16px; display:flex; flex-direction:column; gap:10px;">
+        <div style="font-size:19px; font-weight:800;">② 一键 A/B 对照（被动 ↔ 前瞻）</div>
+        <div class="shot-box" style="flex:1;" onclick="zoomImg('assets/crop_05_pingpong.png?v=2', event)">
+          <img src="assets/crop_05_pingpong.png?v=2" alt="Anti-PingPong" />
+          <div class="shot-cap">B3 -25% 下三条预测曲线同屏拉开</div>
+        </div>
+        <div style="font-size:16px; color:var(--slate); font-weight:600; line-height:1.45;">被动对照看 A2↔B3 热乒乓振荡；前瞻 ON 切 prio=320 秒压绿</div>
+      </div>
+
+      <div class="card stagger d3" style="padding:16px; display:flex; flex-direction:column; gap:10px;">
+        <div style="font-size:19px; font-weight:800;">③ iPad 移动控制台 (/pad)</div>
+        <div class="shot-box" style="flex:1; background:#0f172a;" onclick="zoomImg('assets/pad_04.png?v=2', event)">
+          <img src="assets/pad_04.png?v=2" alt="iPad" style="object-fit:contain;" />
+          <div class="shot-cap">内置 30s 前瞻曲线 · 8 柜热力矩阵</div>
+        </div>
+        <div style="font-size:16px; color:var(--slate); font-weight:600; line-height:1.45;">内置 6 键「6 分钟一键剧本」· 扫码直连大屏毫秒同步</div>
+      </div>
+    </div>
+
+    <div class="card stagger d4" style="padding:16px 22px; margin-top:14px; display:flex; justify-content:space-between; align-items:center; gap:16px;" onclick="event.stopPropagation()">
+      <div style="font-size:16.5px; color:var(--ink); font-weight:700; line-height:1.45;">
+        现场演示 4 步走：① 3G 轻载省清洗 100% → ② 9G 重载抢先零越限 → ③ 剧本⑤ 一键切换「被动温度计 ↔ 孪生前瞻」对比热乒乓 → ④ iPad 点微隔离
+      </div>
+      <div style="display:flex; gap:10px;">
+        <a class="launch-btn launch-primary" href="http://localhost:5173/twin" target="_blank">打开 3D 大屏 /twin →</a>
+        <a class="launch-btn launch-secondary" href="http://localhost:5173/pad" target="_blank">打开 iPad /pad →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- P6: Animated Overshoot Scale + 5-Arm Ablation & Anti-PingPong -->
+  <section class="slide" data-idx="5" data-label="P6 · 消融成效">
+    <div class="s-head">
+      <div>
+        <div class="eyebrow">EMPIRICAL RESULTS I · 评分锚点：方案成效 10%</div>
+        <h2 class="page-t">60 秒五方案消融对比：唯一零越限、省清洗、防热乒乓</h2>
+      </div>
+      <span class="page-tag">P6 · run_ablation.py 10 Hz 可复现</span>
+    </div>
+
+    <div style="display:grid; grid-template-columns:0.86fr 1.24fr; gap:20px; flex:1; min-height:0;">
+      <div class="card stagger d1" style="padding:16px 18px; display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:19px; font-weight:800;">3D 体积热羽流实景</span>
+          <span class="badge b-red">无策略 A2 35.7°C</span>
+        </div>
+        <div class="shot-box" style="flex:1;" onclick="zoomImg('assets/crop_02_thermal.png?v=2', event)">
+          <img src="assets/crop_02_thermal.png?v=2" alt="Thermal" />
+          <div class="shot-cap">Rack-A2 热点告警 35.7°C（红线 33.8°C）</div>
+        </div>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; font-size:15px; font-weight:700;">
+          <div style="margin-bottom:8px; color:var(--ink); font-size:15.5px;">超温时长动态标尺（为什么“贴温度计”不行？）</div>
+          <div>
+            <div style="display:flex; justify-content:space-between; color:var(--crimson);"><span>无策略 / 纯 Meter (9G)</span><span>54.5 s / 54.2 s</span></div>
+            <div class="bar-track"><div class="bar-fill" data-w="100%" style="background:var(--crimson);"></div></div>
+          </div>
+          <div style="margin-top:6px;">
+            <div style="display:flex; justify-content:space-between; color:var(--amber);"><span>静态/被动温度计 (B3 降额-25% 热乒乓)</span><span>35.61°C · 54.3 s</span></div>
+            <div class="bar-track"><div class="bar-fill" data-w="99%" style="background:var(--amber);"></div></div>
+          </div>
+          <div style="margin-top:6px;">
+            <div style="display:flex; justify-content:space-between; color:var(--teal);"><span>本系统孪生前瞻 ★（A2 功耗 -21.9%）</span><span>全工况 0.0 s</span></div>
+            <div class="bar-track"><div class="bar-fill" data-w="2%" style="background:var(--teal);"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:12px; justify-content:space-between;">
+        <div class="card stagger d2" style="flex:1.3; display:flex; flex-direction:column; justify-content:center; padding:14px 18px;">
+          <table class="tbl tbl-compact">
+            </thead>
+            <tbody>
+              <tr><td>1. 无策略基线</td><td style="color:var(--crimson);">84.29%</td><td style="color:var(--crimson);">35.72°C / 54.5 s</td><td>35.72°C / 54.5 s</td><td>0.0%</td></tr>
+              <tr><td>2. 纯 Meter (1.52G)</td><td>1.32%</td><td style="color:var(--amber);">34.39°C / 54.2 s</td><td>34.39°C / 54.2 s</td><td>0.0%</td></tr>
+              <tr><td>3. 静态常开清洗</td><td>0.00%</td><td>33.20°C / 0.0 s</td><td style="color:var(--crimson);">35.61°C (B3) / 54.4 s</td><td style="color:var(--crimson);">99.3% 浪费</td></tr>
+              <tr><td>4. 公平被动温度计</td><td>0.00%</td><td style="color:var(--amber);">33.98°C / 0.2 s*</td><td style="color:var(--crimson);">35.61°C (热乒乓) / 54.3 s</td><td>0.0%</td></tr>
+              <tr class="best"><td>5. 孪生前瞻闭环 ★</td><td>0.00%</td><td>33.20°C / 0.0 s</td><td>33.43°C (协同) / 0.0 s</td><td>0.0% 按需</td></tr>
+            </tbody>
+          </table>
+          <div style="font-size:14px; color:var(--slate); margin-top:8px; line-height:1.45;">
+            *注：第 4 组采用无传感延迟的 10 Hz 理想温度计且热惯性压缩 100×（<b>0.2 s ≈ 真实机房 ~20 s</b>）；真正拉出代差的是 <b>B3 降额(-25%)</b>——被动温度计必引发 <b>54.3 s 热乒乓</b>，本系统双柜 <b>0.0 s 零越限</b>。
+          </div>
+        </div>
+
+        <div class="card card-warm stagger d3" style="flex:0.7; display:flex; flex-direction:column; justify-content:center; padding:14px 18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:17px; font-weight:800; color:#9a3412;">
+            <span>节能与防热乒乓协同（9.0G）：</span>
+            <span class="badge b-teal">A2 功耗 -21.9% · PUE 1.311→1.281</span>
+          </div>
+          <div style="font-size:15.5px; color:#7c2d12; margin-top:6px; font-weight:600; line-height:1.45;">
+            B3 降额 -25% 时，5s 辨识漂移并启用核心层 <b>prio=320</b> 削峰 → <b>A2 33.32°C / B3 32.84°C（0.0 s 越限，PUE 1.292，4.5% 可控降级）</b>。
+          </div>
+        </div>
+
+        <div class="card stagger d4" style="padding:12px 18px; background:rgba(248,250,252,0.92); font-size:15px; color:var(--slate); font-weight:600; line-height:1.45;">
+          能量守恒与边界：9G 牵引后 B3 真实升温至 32.71°C；3G 余量 0.17°C（分界 3–3.5G，26 组扫描 17 组保持分级，25/26 稳态合规、23/26 峰值零越限）。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- P7: 8-Level OpenFlow Laser Scan + Ubuntu VM Benchmark -->
+  <section class="slide" data-idx="6" data-label="P7 · 真机与流表">
+    <div class="s-head">
+      <div>
+        <div class="eyebrow">EMPIRICAL RESULTS II · 评分锚点：方案成效 10% + 计网专业性</div>
+        <h2 class="page-t">8 级 OpenFlow 1.3 正交栈 + Ubuntu VM 真机全场景实测</h2>
+      </div>
+      <span class="page-tag">P7 · Ubuntu 24.04 + OVS 3.3.9</span>
+    </div>
+
+    <div class="stagger d1" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; margin-bottom:10px;">
+      <div class="card card-teal" style="padding:10px 16px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div class="count-up" data-target="3.67" data-suffix=" ms" data-dec="2" style="font-size:clamp(26px,2.25vw,34px); font-weight:800; color:var(--teal);">3.67 ms</div>
+          <div style="font-size:14px; font-weight:700; color:var(--slate);">10G 清洗后 RTT（原 44.55 ms）</div>
+        </div>
+        <span class="badge b-teal">10,644 pkts</span>
+      </div>
+      <div class="card" style="padding:10px 16px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div style="font-size:clamp(26px,2.25vw,34px); font-weight:800; color:var(--cobalt);">100% / 0.0%</div>
+          <div style="font-size:14px; font-weight:700; color:var(--slate);">h3→h5 阻断 / 同柜 h4 零误伤</div>
+        </div>
+        <span class="badge b-blue">s2-eth3</span>
+      </div>
+      <div class="card" style="padding:10px 16px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div class="count-up" data-target="24.4" data-suffix=" ms" data-dec="1" style="font-size:clamp(26px,2.25vw,34px); font-weight:800; color:#1d4ed8;">24.4 ms</div>
+          <div style="font-size:14px; font-weight:700; color:var(--slate);">OVS 流表下发（4.24 ms 恢复）</div>
+        </div>
+        <span class="badge b-amber">policy_epoch</span>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:0.88fr 1.12fr; gap:18px; flex:1; min-height:0;">
+      <div class="card stagger d2" style="padding:12px 16px; display:flex; flex-direction:column; gap:8px; overflow:hidden;">
+        <div style="font-size:17px; font-weight:800;">8 级 OpenFlow 1.3 确定性流表优先级栈</div>
+        <div id="of-ladder" style="display:flex; flex-direction:column; justify-content:space-between; flex:1; gap:5px;">
+          <div class="of-row" style="background:#fef2f2; border-left:4px solid var(--crimson);"><b class="mono">P=400 (0x3eb)</b> 端口微隔离 DROP（DCN 底座）</div>
+          <div class="of-row" style="background:#f5f3ff; border-left:4px solid var(--violet);"><b class="mono">P=320 (0x3ed)</b> 防热乒乓上游削峰（核心创新）</div>
+          <div class="of-row" style="background:#eff6ff; border-left:4px solid var(--cobalt);"><b class="mono">P=300 (0x3e9)</b> DDoS 热前瞻清洗牵引至 B3</div>
+          <div class="of-row" style="background:#f0fdfa; border-left:4px solid var(--teal);"><b class="mono">P=200 (0x3ea)</b> 自适应 Meter 限流（1.52G）</div>
+          <div class="of-row" style="background:#f8fafc; border-left:4px solid #475569;"><b class="mono">P=20 (0x10)</b> 同机柜主机直连转发</div>
+          <div class="of-row" style="background:#fffbeb; border-left:4px solid var(--amber);"><b class="mono">P=15 (0x3ec)</b> Spine-2 备用重路由（夹在 20/10 间）</div>
+          <div class="of-row" style="background:#f8fafc; border-left:4px solid #94a3b8;"><b class="mono">P=10 / 0</b> 默认跨柜上联 (0x10) + Table-Miss (0x0)</div>
+        </div>
+      </div>
+
+      <div class="card stagger d3" style="padding:12px 16px; display:flex; flex-direction:column; justify-content:space-between; gap:8px; overflow:hidden;">
+        <div>
+          <div style="font-size:17px; font-weight:800; margin-bottom:4px;">Ubuntu VM 真机全场景实测（10M 接入 / 50M 核心缩放）</div>
+          <table class="tbl tbl-compact">
+            <thead>
+              <tr><th>实验阶段</th><th>下发规则（实测命中）</th><th>h1→h3 RTT</th><th>业务/扫描丢包</th><th>h1→h4 对照</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>正常基线</td><td>cookie=0x10</td><td>4.21 ms</td><td>0.0% / 0.0%</td><td>0.0%</td></tr>
+              <tr><td>DDoS 3/6/15G</td><td>border → h3</td><td style="color:var(--amber);">44.5 ms</td><td style="color:var(--crimson);">66.7% / 100%</td><td>0.0%</td></tr>
+              <tr class="best"><td>清洗牵引 ★</td><td>P=300 (10,644)</td><td>3.67 ms</td><td>0.0% 恢复</td><td>0.0%</td></tr>
+              <tr class="best"><td>微隔离 ★</td><td>P=400 (77)</td><td>—</td><td>h3→h5 100% 拦</td><td>0.0%</td></tr>
+              <tr><td>Spine-1 断链</td><td>sp1 down</td><td>—</td><td style="color:var(--crimson);">100.0%</td><td>—</td></tr>
+              <tr class="best"><td>Spine-2 快切 ★</td><td>P=15 (12)</td><td>4.24 ms</td><td>0.0% 恢复</td><td>0.0%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="font-size:12.5px; color:var(--muted); font-weight:600; background:#f8fafc; padding:7px 12px; border-radius:8px; line-height:1.38;">
+          口径说明：66.7% 为 Round 2 ping -c 3 粒度（现已升级 ping -c 10）；24.4 ms 为 ovs-ofctl 下发耗时；无损增量复位保留 0x10 消除 30% 瞬断；0x3ed 已同步 vm_sdn_agent.py 待 VM 上机实测。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- P8: Morning Light River + V1–V3 Roadmap & Closing -->
+  <section class="slide" data-idx="7" data-label="P8 · 演进与致谢">
+    <div class="s-head">
+      <div>
+        <div class="eyebrow">ROADMAP &amp; CONCLUSION · 评分锚点：方案思路合理性与演进规划 10%</div>
+        <h2 class="page-t">三阶段工程演进路线与现场交互邀请</h2>
+      </div>
+      <span class="page-tag">P8 · V1.0 → V3.0</span>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:20px; flex:1; align-items:stretch;">
+      <div class="card card-teal stagger d1" style="padding:22px 24px; border-top:5px solid var(--cobalt); display:flex; flex-direction:column; gap:14px;">
+        <div>
+          <span class="badge b-blue" style="align-self:flex-start;">V1.0 – V1.1 · 校赛已完备</span>
+          <div style="font-size:clamp(24px,2.0vw,30px); font-weight:800; margin-top:10px;">纯软三域闭环原型</div>
+        </div>
+        <ul class="p8-list">
+          <li class="p8-item"><span class="p8-dot" style="background:var(--cobalt);"></span>192 m² 工业级 PBR 3D 机房与双视角</li>
+          <li class="p8-item"><span class="p8-dot" style="background:var(--cobalt);"></span>0.89 ms 三策略前瞻 + 在线自校准</li>
+          <li class="p8-item"><span class="p8-dot" style="background:var(--cobalt);"></span>prio=320 防热乒乓 + 8 级 OpenFlow 栈</li>
+          <li class="p8-item"><span class="p8-dot" style="background:var(--cobalt);"></span>Python 仿真 ↔ VM 真机热切换 + iPad 直连</li>
+        </ul>
+        <div style="background:#e0f2fe; color:#0369a1; padding:10px 14px; border-radius:10px; font-size:15px; font-weight:800;">
+          交付状态：纯软双端 + 5 方案消融 + VM 实测已就绪
+        </div>
+      </div>
+
+      <div class="card stagger d2" style="padding:22px 24px; border-top:5px solid var(--teal); display:flex; flex-direction:column; gap:14px;">
+        <div>
+          <span class="badge b-teal" style="align-self:flex-start;">V2.0 · 省赛硬件耦合</span>
+          <div style="font-size:clamp(24px,2.0vw,30px); font-weight:800; margin-top:10px;">物理沙盘实感闭环</div>
+        </div>
+        <ul class="p8-list">
+          <li class="p8-item"><span class="p8-dot" style="background:var(--teal);"></span>保留北向大屏与协议零改动</li>
+          <li class="p8-item"><span class="p8-dot" style="background:var(--teal);"></span>南向新增 <span class="mono">HardwareEngine</span> 子类</li>
+          <li class="p8-item"><span class="p8-dot" style="background:var(--teal);"></span>接入 <b>ESP32 + 迷你双机柜实物沙盘</b></li>
+          <li class="p8-item"><span class="p8-dot" style="background:var(--teal);"></span>真实温湿度传感器与 PWM 风扇联动回传</li>
+        </ul>
+        <div style="background:#ccfbf1; color:#0f766e; padding:10px 14px; border-radius:10px; font-size:15px; font-weight:800;">
+          架构优势：北向大屏与协议零改动，即插硬件引擎
+        </div>
+      </div>
+
+      <div class="card stagger d3" style="padding:22px 24px; border-top:5px solid var(--violet); display:flex; flex-direction:column; gap:14px;">
+        <div>
+          <span class="badge b-vio" style="align-self:flex-start;">V3.0 · 行业规模落地</span>
+          <div style="font-size:clamp(24px,2.0vw,30px); font-weight:800; margin-top:10px;">高密智算中心运维</div>
+        </div>
+        <ul class="p8-list">
+          <li class="p8-item"><span class="p8-dot" style="background:var(--violet);"></span>NETCONF / gNMI + sFlow 对接白盒交换机</li>
+          <li class="p8-item"><span class="p8-dot" style="background:var(--violet);"></span>IPMI / PDU 实测功耗回归标定</li>
+          <li class="p8-item"><span class="p8-dot" style="background:var(--violet);"></span>百柜级 <span class="mono">InstancedMesh</span> + Delta 推送</li>
+          <li class="p8-item"><span class="p8-dot" style="background:var(--violet);"></span>OpenFOAM / Ansys CFD 离线校准热耦合矩阵</li>
+        </ul>
+        <div style="background:#ede9fe; color:#6d28d9; padding:10px 14px; border-radius:10px; font-size:15px; font-weight:800;">
+          目标场景：高功率密度 AI 智算机房主动热防护
+        </div>
+      </div>
+    </div>
+
+    <div class="card stagger d4" style="padding:18px 26px; margin-top:14px; background:#0f2942; color:#fff; display:flex; justify-content:space-between; align-items:center;">
+      <div style="font-size:clamp(20px,1.8vw,27px); font-weight:800;">
+        汇报完毕！诚邀评委老师拿起 iPad 亲自体验故障注入与一键闭环处置，并随时向我们提问！
+      </div>
+      <span class="mono" style="font-size:16px; color:#7dd3fc;">按 1 / 2 / 3 调出备用页 A1–A3</span>
+    </div>
+  </section>
+
+  <!-- BACKUP A1 -->
+  <section class="slide" data-idx="8" data-label="A1 · 鲁棒性与防热乒乓">
+    <div class="s-head">
+      <div>
+        <div class="eyebrow">APPENDIX A1 · 评委追问备用页（按 Esc 返回主线）</div>
+        <h2 class="page-t">在线自校准（A2 -8%）、防热乒乓（B3 -25%）与 26 组边界</h2>
+      </div>
+      <button class="btn-pill" onclick="goMain(event)">返回主线</button>
+    </div>
+
+    <div style="display:grid; grid-template-columns:0.85fr 1.15fr; gap:20px; flex:1; min-height:0;">
+      <div class="card" style="padding:16px; display:flex; flex-direction:column; gap:12px;">
+        <div style="font-size:18.5px; font-weight:800;">剧本 ⑤ 防热乒乓实机视图（5s 辨识 B3 -25%）</div>
+        <div class="shot-box" style="flex:1;" onclick="zoomImg('assets/crop_05_pingpong.png', event)">
+          <img src="assets/crop_05_pingpong.png" alt="Anti-PingPong" />
+          <div class="shot-cap">拒绝盲迁 B3 · prio=320 双柜全程零越限</div>
+        </div>
+        <div class="card-teal card" style="padding:14px 16px; font-size:16px; line-height:1.5; font-weight:600;">
+          空载 5s 内自动识别 B3 散热漂移 -25.0%；30s 推演判出迁 B3 将飙至 35.61°C，拒迁并启用核心层 <b>prio=320</b> 削峰。
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div class="card" style="padding:16px 18px;">
+          <div style="font-size:18.5px; font-weight:800; margin-bottom:8px;">1. B3 -25% + 9G 防热乒乓对照</div>
+          <table class="tbl tbl-compact">
+            <thead><tr><th>策略</th><th>A2 峰值/超温</th><th>B3 峰值/超温</th><th>丢包/PUE</th><th>判定</th></tr></thead>
+            <tbody>
+              <tr><td>盲目牵引至 B3</td><td>32.08°C / 0.0 s</td><td style="color:var(--crimson);">35.61°C / 54.7 s</td><td>0.0% / 1.340</td><td style="color:var(--crimson);">✗ 转移过热</td></tr>
+              <tr class="best"><td>本系统 prio=320 ★</td><td>33.32°C / 0.0 s</td><td>32.84°C / 0.0 s</td><td>4.5% / 1.292</td><td>✓ 双柜零越限</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card" style="padding:16px 18px; flex:1; display:flex; flex-direction:column; justify-content:center;">
+          <div style="font-size:18.5px; font-weight:800; margin-bottom:8px;">2. A2 -8% 在线自校准与 26 组 OAT / 失配边界</div>
+          <table class="tbl tbl-compact">
+            <thead><tr><th>验证项</th><th>静态标称 (OFF)</th><th>在线自校准 (ON)</th><th>边界结论</th></tr></thead>
+            <tbody>
+              <tr><td>3.0G (A2 -8%)</td><td>33.31°C 低估 · 峰 33.76°C</td><td style="color:var(--teal);">辨识 -8.0% · 34.12°C · 峰 33.61°C</td><td style="color:var(--teal);">✓ 准确压低峰值</td></tr>
+              <tr><td>9.0G (A2 -8%)</td><td>34.00°C / 0.3 s 硬联锁</td><td>辨识 -8.0% · 34.00°C / 0.3 s 压回</td><td style="color:var(--amber);">△ 零越限限标称精度内</td></tr>
+              <tr><td>26 组 OAT 扫描</td><td>稳态合规 25 / 26</td><td>峰值零越限 23 / 26</td><td>3–3.5G 分级 17 / 26</td></tr>
+              <tr><td>6 组失配其余 5 组</td><td>—</td><td style="color:var(--teal);">3G &amp; 9G 均 0.0 s 零越限</td><td style="color:var(--teal);">✓ 模型失配下稳健</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BACKUP A2 -->
+  <section class="slide" data-idx="9" data-label="A2 · 踩坑与现场兜底">
+    <div class="s-head">
+      <div>
+        <div class="eyebrow">APPENDIX A2 · 评委追问备用页（按 Esc 返回主线）</div>
+        <h2 class="page-t">6 大真实工程踩坑复盘与赛场离线兜底机制</h2>
+      </div>
+      <button class="btn-pill" onclick="goMain(event)">返回主线</button>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px; flex:1; align-items:stretch;">
+      <div class="card" style="padding:22px 26px; display:flex; flex-direction:column; justify-content:center; font-size:clamp(17px,1.4vw,21px); line-height:1.6;"><b>① Mininet 并发锁死坑：</b>后台探针调 <span class="mono">host.cmd()</span> 触发 <span class="mono">AssertionError</span> → 改 <span class="mono">mnexec -a &lt;pid&gt;</span> 直接入命名空间并发执行。</div>
+      <div class="card" style="padding:22px 26px; display:flex; flex-direction:column; justify-content:center; font-size:clamp(17px,1.4vw,21px); line-height:1.6;"><b>② 流表优先级覆盖坑：</b>重路由初设 <span class="mono">prio=250</span> 误盖 <span class="mono">prio=20</span> 本地直连 → 精准调整至 <span class="mono">prio=15</span>（夹在 20 与 10 间）。</div>
+      <div class="card" style="padding:22px 26px; display:flex; flex-direction:column; justify-content:center; font-size:clamp(17px,1.4vw,21px); line-height:1.6;"><b>③ 跨策略半程采样撕裂：</b>VM 引入 <span class="mono">policy_epoch</span> 双端锁，策略切换作废半程探针并要求 <span class="mono">loss ≤ 5%</span> 才点亮验证。</div>
+      <div class="card" style="padding:22px 26px; display:flex; flex-direction:column; justify-content:center; font-size:clamp(17px,1.4vw,21px); line-height:1.6;"><b>④ Break-Before-Make 30% 瞬断：</b>reset 仅删 <span class="mono">0x3e9~0x3ed</span> 动态策略、保留 <span class="mono">0x10</span> 基础转发，连续 6 帧 0.0% 丢包。</div>
+      <div class="card" style="padding:22px 26px; display:flex; flex-direction:column; justify-content:center; font-size:clamp(17px,1.4vw,21px); line-height:1.6;"><b>⑤ kpps 翻倍与幂等坑：</b>修复同 tick 重复调用 <span class="mono">flows()</span> 累加缺陷，严格按实际步长 <span class="mono">dt=0.1s (10 Hz)</span> 积分。</div>
+      <div class="card card-teal" style="padding:22px 26px; display:flex; flex-direction:column; justify-content:center; font-size:clamp(17px,1.4vw,21px); line-height:1.6;"><b>⑥ 赛场无外网/VM 兜底：</b>所有 JS/CSS/图标/二维码本地打包 <b>0 外网请求</b>；VM 断连自动稳态运行在 Python 仿真引擎。</div>
+    </div>
+  </section>
+
+  <!-- BACKUP A3 -->
+  <section class="slide" data-idx="10" data-label="A3 · 文献与诚实边界">
+    <div class="s-head">
+      <div>
+        <div class="eyebrow">APPENDIX A3 · 评委追问备用页（按 Esc 返回主线）</div>
+        <h2 class="page-t">权威文献、行业调研依据与三条诚实边界</h2>
+      </div>
+      <button class="btn-pill" onclick="goMain(event)">返回主线</button>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:22px; flex:1; min-height:0;">
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 14px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:12px;">
+          <span style="font-size:19px; font-weight:800; color:var(--cobalt);">权威学术文献与行业标准</span>
+          <span class="badge b-blue">均已逐篇核验 DOI</span>
+        </div>
+        <div class="card" style="flex:1; padding:16px 20px; border-left:5px solid var(--crimson); display:flex; flex-direction:column; justify-content:center; gap:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:19px; font-weight:800; color:var(--ink);">1. 热攻击与功耗威胁</span>
+            <span class="badge b-red">顶会实证</span>
+          </div>
+          <p style="font-size:clamp(15px,1.22vw,17.5px); line-height:1.55; color:var(--slate); font-weight:600;">
+            Gao 等 (<i>SIGMETRICS'17</i>, <i>NDSS'18</i>, <i>IEEE TDSC'22</i>)；Xu 等 (<i>NDSS'14</i>)；Islam, Ren &amp; Wierman (<i>ACM CCS'17/18</i>)；Palmieri 等 (<i>J. Supercomputing'15</i>)。
+          </p>
+        </div>
+        <div class="card" style="flex:1; padding:16px 20px; border-left:5px solid var(--cobalt); display:flex; flex-direction:column; justify-content:center; gap:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:19px; font-weight:800; color:var(--ink);">2. ICT–制冷割裂与行业调研</span>
+            <span class="badge b-blue">架构痛点</span>
+          </div>
+          <p style="font-size:clamp(15px,1.22vw,17.5px); line-height:1.55; color:var(--slate); font-weight:600;">
+            Zhang, W. 等 (<i>IEEE COMST'16</i>, Vol.18 No.3)；Ilager &amp; Buyya (2021, <span class="mono">arXiv:2107.02342</span>)；Uptime Institute 近年全球数据中心调研与宕机分析。
+          </p>
+        </div>
+        <div class="card" style="flex:1; padding:16px 20px; border-left:5px solid var(--teal); display:flex; flex-direction:column; justify-content:center; gap:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:19px; font-weight:800; color:var(--ink);">3. 硬件基准、协议与孪生对标</span>
+            <span class="badge b-teal">参数与竞品</span>
+          </div>
+          <p style="font-size:clamp(15px,1.22vw,17.5px); line-height:1.55; color:var(--slate); font-weight:600;">
+            Dell R760 SPECpower · Cisco Nexus 93180 · Poseidon (<i>NDSS'20 TABLE I</i>) · Moore 等 (<i>USENIX ATC'05</i>) · RFC 8955/3882 · NIST SP 800-207 · Forward / Batfish / Minesweeper / 6SigmaDCX · Yuan 等 (<i>Applied Sciences'25</i>)。
+          </p>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 14px; background:#fff7ed; border:1px solid #fed7aa; border-radius:12px;">
+          <span style="font-size:19px; font-weight:800; color:#c2410c;">三条必须诚实承认的工程边界</span>
+          <span class="badge b-amber">学术诚信声明</span>
+        </div>
+        <div class="card card-warm" style="flex:1; padding:16px 20px; border-left:5px solid #ea580c; display:flex; flex-direction:column; justify-content:center; gap:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:19px; font-weight:800; color:#9a3412;">1. 具体因果链为模型内推演</span>
+            <span class="badge b-amber">仿真口径</span>
+          </div>
+          <p style="font-size:clamp(15px,1.22vw,17.5px); line-height:1.55; color:#7c2d12; font-weight:600;">
+            业界 DDoS 多在边界拦截，尚无现网实测“Meter 至 1.52G 后残余洪泛把真实物理机柜推过 33.8°C”（ToR 10G 为归一化满载刻度，τ = 0.8 s 为演示时间压缩），未做物理机房热实测。
+          </p>
+        </div>
+        <div class="card card-warm" style="flex:1; padding:16px 20px; border-left:5px solid #ea580c; display:flex; flex-direction:column; justify-content:center; gap:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:19px; font-weight:800; color:#9a3412;">2. 交叉故障发生频次未知</span>
+            <span class="badge b-amber">风险定位</span>
+          </div>
+          <p style="font-size:clamp(15px,1.22vw,17.5px); line-height:1.55; color:#7c2d12; font-weight:600;">
+            尚无运维问卷统计该类网-热交叉故障的年度频次，定位为随高功率密度节能机房普及而存在的跨域耦合风险。
+          </p>
+        </div>
+        <div class="card card-warm" style="flex:1; padding:16px 20px; border-left:5px solid #ea580c; display:flex; flex-direction:column; justify-content:center; gap:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:19px; font-weight:800; color:#9a3412;">3. 商用 SDN 具备可编程扩展边界</span>
+            <span class="badge b-amber">对标边界</span>
+          </div>
+          <p style="font-size:clamp(15px,1.22vw,17.5px); line-height:1.55; color:#7c2d12; font-weight:600;">
+            商用 SDN 控制器开放 API 可二次开发，核心差异在于现行产品架构<b>未内置</b>跨域热前瞻闭环，而非技术上做不到。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="lightbox" onclick="closeZoom()">
+  <img id="lightbox-img" src="" alt="zoom" />
+</div>
+
+<div id="hud" onclick="event.stopPropagation()">
+  <button onclick="prev()">←</button>
+  <span id="hud-label" style="font-weight:700; min-width:125px; text-align:center;">P1 · 封面定位</span>
+  <button onclick="next()">→</button>
+  <button id="b-a1" onclick="show(8)">A1</button>
+  <button id="b-a2" onclick="show(9)">A2</button>
+  <button id="b-a3" onclick="show(10)">A3</button>
+  <button onclick="toggleFS()">全屏 F</button>
+  <button onclick="toggleHUD()">隐藏 H</button>
+</div>
+
+<script>
+const slides = Array.from(document.querySelectorAll('.slide'));
+const hudLabel = document.getElementById('hud-label');
+const prog = document.getElementById('progress');
+let cur = 0, lastMain = 0;
+let p2Dive = false, p2WaveRatio = 0.74, p2WaveTarget = 0.74;
+let p3Eng = 'sim';
+let p4Mode = '9g';
+let tAnim = 0;
+
+// Spring state for P4 archery trajectories
+const rayState = {
+  badY1: 0.34, badY2: 0.20, badTargetY1: 0.34, badTargetY2: 0.20,
+  goodY1: 0.56, goodY2: 0.60, goodTargetY1: 0.56, goodTargetY2: 0.60
+};
+
+function animateCounters(slideEl) {
+  slideEl.querySelectorAll('.count-up').forEach(el => {
+    const target = parseFloat(el.dataset.target);
+    const dec = parseInt(el.dataset.dec || '0', 10);
+    const suf = el.dataset.suffix || '';
+    const start = performance.now();
+    const dur = 650;
+    function step(now) {
+      const p = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = (target * eased).toFixed(dec) + suf;
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+function animateBars(slideEl) {
+  slideEl.querySelectorAll('.bar-fill').forEach(el => {
+    el.style.width = '0%';
+    setTimeout(() => { el.style.width = el.dataset.w || '0%'; }, 120);
+  });
+}
+
+function show(i) {
+  const prevCur = cur;
+  cur = (i + slides.length) % slides.length;
+  if (cur <= 7) lastMain = cur;
+  slides.forEach((s, idx) => s.classList.toggle('active', idx === cur));
+  hudLabel.textContent = slides[cur].dataset.label || '';
+  prog.style.width = cur <= 7 ? `${((cur + 1) / 8) * 100}%` : '100%';
+  ['b-a1', 'b-a2', 'b-a3'].forEach((id, k) => document.getElementById(id).classList.toggle('on', cur === 8 + k));
+  if (cur === 1 && prevCur !== 1) setP2Dive(prevCur > 1);
+  animateCounters(slides[cur]);
+  if (cur === 5) animateBars(slides[cur]);
+}
+
+function next() {
+  if (cur === 1 && !p2Dive) { setP2Dive(true); return; }
+  show(cur < 7 ? cur + 1 : (cur === 7 ? 0 : lastMain));
+}
+function prev() {
+  if (cur === 1 && p2Dive) { setP2Dive(false); return; }
+  show(cur > 0 && cur <= 7 ? cur - 1 : (cur === 0 ? 7 : lastMain));
+}
+function goMain(e) { if (e) e.stopPropagation(); show(lastMain); }
+function toggleHUD() { document.getElementById('hud').classList.toggle('hidden'); }
+function toggleFS() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+  else document.exitFullscreen().catch(()=>{});
+}
+
+function zoomImg(src, e) {
+  if (e) e.stopPropagation();
+  document.getElementById('lightbox-img').src = src;
+  document.getElementById('lightbox').classList.add('open');
+}
+function closeZoom() { document.getElementById('lightbox').classList.remove('open'); }
+
+function setP2Dive(dive, e) {
+  if (e) e.stopPropagation();
+  p2Dive = dive;
+  p2WaveTarget = dive ? 0.08 : 0.74;
+  document.getElementById('p2-stage').classList.toggle('is-dived', dive);
+  document.getElementById('p2-btn-above').classList.toggle('active', !dive);
+  document.getElementById('p2-btn-dive').classList.toggle('active', dive);
+  document.getElementById('p2-title').innerHTML = dive
+    ? '水面之下：被网管遮蔽的 <span style="color:var(--crimson);">33.8°C</span> 物理热暗礁'
+    : '水面之上：现行 SDN 网管一片绿，判定<span style="color:#15803d;">「已缓解」</span>';
+}
+
+function selectEng(which, e) {
+  if (e) e.stopPropagation();
+  p3Eng = which;
+  document.getElementById('p3-sim').style.borderColor = which === 'sim' ? '#0284c7' : '#e2e8f0';
+  document.getElementById('p3-vm').style.borderColor = which === 'vm' ? '#0d9488' : '#e2e8f0';
+}
+
+const p4Meta = {
+  '3g': {
+    badge: '3G 轻载：省清洗 100%', cls: 'badge b-teal',
+    note: '结论：3G 轻载预演峰值 33.68°C（实测 33.63°C 留足 0.17°C 余量），主动保持 Meter，省去 100% 清洗资源（分界 3–3.5G）。',
+    badY1: 0.50, badY2: 0.50, goodY1: 0.49, goodY2: 0.50
+  },
+  '9g': {
+    badge: '9G 重载：0.0 s 零越限', cls: 'badge b-teal',
+    note: '结论：9G 下在 A2 仅 ~33.2°C 时抢先迁至 B3，峰值压至 33.20°C（功耗 -21.9%），B3 真实升温至 32.71°C。',
+    badY1: 0.34, badY2: 0.20, goodY1: 0.56, goodY2: 0.60
+  },
+  'pp': {
+    badge: 'B3 -25%：防热乒乓削峰', cls: 'badge b-vio',
+    note: '结论：5s 辨识 B3 散热降额 -25%，预演拒迁（盲迁 B3 将烧至 35.61°C），改用核心层 prio=320 削峰，双柜全程 < 33.8°C。',
+    badY1: 0.29, badY2: 0.14, goodY1: 0.54, goodY2: 0.57
+  }
+};
+function setP4(mode, e) {
+  if (e) e.stopPropagation();
+  p4Mode = mode;
+  ['3g', '9g', 'pp'].forEach(k => document.getElementById('p4-' + k).classList.toggle('active', k === mode));
+  const m = p4Meta[mode];
+  const b = document.getElementById('p4-badge');
+  b.textContent = m.badge; b.className = m.cls;
+  document.getElementById('p4-note').textContent = m.note;
+  rayState.badTargetY1 = m.badY1; rayState.badTargetY2 = m.badY2;
+  rayState.goodTargetY1 = m.goodY1; rayState.goodTargetY2 = m.goodY2;
+}
+
+// Mouse 3D parallax on P1 room card
+const p1Tilt = document.getElementById('p1-tilt');
+document.addEventListener('mousemove', (e) => {
+  if (cur !== 0) return;
+  const dx = (e.clientX / window.innerWidth - 0.5) * 6;
+  const dy = (e.clientY / window.innerHeight - 0.5) * 6;
+  p1Tilt.style.transform = `perspective(1200px) rotateY(${dx}deg) rotateX(${-dy}deg)`;
+});
+
+// OpenFlow scanline highlight on P7
+let ofIdx = 0;
+setInterval(() => {
+  if (cur !== 6) return;
+  const rows = document.querySelectorAll('#of-ladder .of-row');
+  rows.forEach((r, idx) => r.classList.toggle('scan-hit', idx === ofIdx));
+  ofIdx = (ofIdx + 1) % rows.length;
+}, 750);
+
+document.getElementById('stage').addEventListener('click', (e) => {
+  if (e.target.closest('button, a, .btn-pill, .shot-box')) return;
+  next();
+});
+document.addEventListener('keydown', (e) => {
+  if (document.getElementById('lightbox').classList.contains('open')) {
+    if (e.key === 'Escape') closeZoom();
+    return;
+  }
+  if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); prev(); }
+  else if (e.key === '1') show(8);
+  else if (e.key === '2') show(9);
+  else if (e.key === '3') show(10);
+  else if (e.key === 'Escape') { if (cur >= 8) goMain(); }
+  else if (e.key === 'Home') show(0);
+  else if (e.key === 'End') show(7);
+  else if (e.key.toLowerCase() === 'f') toggleFS();
+  else if (e.key.toLowerCase() === 'h') toggleHUD();
+});
+
+// --- 60fps HiDPI Light-Mode Background FX + P4 Archery Rays ---
+const bgc = document.getElementById('bg-fx');
+const bgctx = bgc.getContext('2d');
+const p4c = document.getElementById('p4-canvas');
+const p4ctx = p4c.getContext('2d');
+let cw = 0, ch = 0;
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cw = window.innerWidth; ch = window.innerHeight;
+  bgc.width = cw * dpr; bgc.height = ch * dpr;
+  bgctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize); resize();
+
+const bgPts = Array.from({length: 64}, (_, i) => ({
+  x: Math.random(), y: Math.random(),
+  s: 1.2 + Math.random() * 2.2,
+  v: 0.0005 + Math.random() * 0.001,
+  p: i * 0.41
+}));
+
+function drawLightWave(yBase, amp, freq, spd, cTop, cBot) {
+  bgctx.beginPath();
+  bgctx.moveTo(0, ch);
+  for (let x = 0; x <= cw; x += 24) {
+    const y = yBase + Math.sin(x * freq + tAnim * spd) * amp + Math.cos(x * freq * 0.6 - tAnim * spd * 0.8) * (amp * 0.4);
+    bgctx.lineTo(x, y);
+  }
+  bgctx.lineTo(cw, ch); bgctx.closePath();
+  const g = bgctx.createLinearGradient(0, yBase - amp, 0, ch);
+  g.addColorStop(0, cTop); g.addColorStop(1, cBot);
+  bgctx.fillStyle = g; bgctx.fill();
+}
+
+function renderLoop() {
+  tAnim += 0.022;
+  bgctx.clearRect(0, 0, cw, ch);
+
+  // P1: Subtle perspective fiber grid & packets
+  if (cur === 0) {
+    bgctx.strokeStyle = 'rgba(2, 132, 199, 0.07)'; bgctx.lineWidth = 1;
+    const hy = ch * 0.35;
+    for (let i = -6; i <= 6; i++) {
+      bgctx.beginPath(); bgctx.moveTo(cw * 0.5 + i * 35, hy); bgctx.lineTo(cw * 0.5 + i * 220, ch); bgctx.stroke();
+    }
+    bgPts.slice(0, 14).forEach((p, i) => {
+      const z = ((p.y + tAnim * 0.14) % 1);
+      const x = cw * (0.5 + ((i % 7) - 3) * (0.02 + z * 0.14));
+      const y = hy + z * (ch - hy);
+      bgctx.fillStyle = i % 2 === 0 ? `rgba(2,132,199,${0.18 + z * 0.4})` : `rgba(13,148,136,${0.18 + z * 0.4})`;
+      bgctx.beginPath(); bgctx.arc(x, y, 1.5 + z * 2.5, 0, Math.PI * 2); bgctx.fill();
+    });
+  }
+
+  // P2: Undulating ocean waterline + smooth dive depth & caustics (#boat-2/#boat-3 homage)
+  if (cur === 1) {
+    p2WaveRatio += (p2WaveTarget - p2WaveRatio) * 0.075;
+    const depth = Math.max(0, Math.min(1, (0.74 - p2WaveRatio) / 0.66));
+    const wy = ch * p2WaveRatio;
+    drawLightWave(wy, 12, 0.006, 1.6,
+      `rgba(14, 165, 233, ${0.15 + depth * 0.08})`,
+      `rgba(224, 242, 254, ${0.42 + depth * 0.24})`);
+    drawLightWave(wy + 12, 9, 0.008, -1.2,
+      `rgba(20, 184, 166, ${0.10 + depth * 0.06})`,
+      `rgba(204, 251, 241, ${0.30 + depth * 0.18})`);
+    if (depth > 0.05) {
+      // Subtle underwater caustic light rays
+      for (let r = 0; r < 4; r++) {
+        const rx = cw * (0.18 + r * 0.22) + Math.sin(tAnim * 0.7 + r) * 28;
+        const grad = bgctx.createLinearGradient(rx, wy, rx + 70, ch);
+        grad.addColorStop(0, `rgba(255, 255, 255, ${0.18 * depth})`);
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        bgctx.fillStyle = grad;
+        bgctx.beginPath();
+        bgctx.moveTo(rx - 26, wy); bgctx.lineTo(rx + 26, wy);
+        bgctx.lineTo(rx + 120, ch); bgctx.lineTo(rx - 30, ch);
+        bgctx.closePath(); bgctx.fill();
+      }
+      bgPts.slice(0, 32).forEach((p, idx) => {
+        p.y -= p.v * (1 + depth * 0.6); if (p.y < p2WaveRatio) p.y = 0.98;
+        bgctx.fillStyle = idx % 3 === 0
+          ? `rgba(220,38,38,${0.22 * depth})`
+          : `rgba(2,132,199,${0.20 * depth})`;
+        bgctx.beginPath(); bgctx.arc(p.x * cw, p.y * ch, p.s * 1.3, 0, Math.PI * 2); bgctx.fill();
+      });
+    }
+  }
+
+  // P3: Flowing optical streams switching color with engine toggle
+  if (cur === 2) {
+    const col = p3Eng === 'vm' ? '#0d9488' : '#0284c7';
+    for (let k = 0; k < 5; k++) {
+      const x = cw * (0.16 + k * 0.17);
+      bgctx.strokeStyle = 'rgba(148, 163, 184, 0.16)'; bgctx.lineWidth = 1.5;
+      bgctx.beginPath(); bgctx.moveTo(x, 0); bgctx.lineTo(x, ch); bgctx.stroke();
+      const py = ((tAnim * (140 + k * 25) + k * 170) % (ch + 80)) - 40;
+      bgctx.fillStyle = col;
+      bgctx.beginPath(); bgctx.arc(x, py, 4, 0, Math.PI * 2); bgctx.fill();
+    }
+  }
+
+  // P8: Morning-light river of particles (#lamp-3 light homage)
+  if (cur === 7) {
+    bgPts.forEach((p, idx) => {
+      const z = ((p.y + tAnim * 0.06) % 1);
+      const cx = cw * (0.5 + Math.sin(z * 5 + p.p) * (0.04 + z * 0.38) * 0.5);
+      const cy = ch * (0.24 + z * 0.76);
+      bgctx.fillStyle = idx % 3 === 0 ? `rgba(217,119,6,${0.16 + z * 0.35})` : `rgba(2,132,199,${0.14 + z * 0.35})`;
+      bgctx.beginPath(); bgctx.arc(cx, cy, 1.4 + z * 2.2, 0, Math.PI * 2); bgctx.fill();
+    });
+  }
+
+  // P4 Archery-Target Lookahead Canvas (#aim-2 homage)
+  if (cur === 3) {
+    rayState.badY1 += (rayState.badTargetY1 - rayState.badY1) * 0.12;
+    rayState.badY2 += (rayState.badTargetY2 - rayState.badY2) * 0.12;
+    rayState.goodY1 += (rayState.goodTargetY1 - rayState.goodY1) * 0.12;
+    rayState.goodY2 += (rayState.goodTargetY2 - rayState.goodY2) * 0.12;
+
+    const rect = p4c.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.round(rect.width), h = Math.round(rect.height);
+      if (p4c.width !== w * dpr || p4c.height !== h * dpr) { p4c.width = w * dpr; p4c.height = h * dpr; }
+      p4ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      p4ctx.clearRect(0, 0, w, h);
+
+      const ox = 46, ex = w - 34, redY = h * 0.42, oy = h * 0.62;
+      // Subtle archery target concentric rings on right
+      const tx = ex - 6, ty = h * 0.56;
+      [26, 52, 78, 104].forEach(r => {
+        p4ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)'; p4ctx.lineWidth = 1.2;
+        p4ctx.beginPath(); p4ctx.arc(tx, ty, r, 0, Math.PI * 2); p4ctx.stroke();
+      });
+
+      // Time grid
+      p4ctx.strokeStyle = '#e2e8f0'; p4ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const gx = ox + (ex - ox) * (i / 4);
+        p4ctx.beginPath(); p4ctx.moveTo(gx, 20); p4ctx.lineTo(gx, h - 28); p4ctx.stroke();
+        p4ctx.fillStyle = '#64748b'; p4ctx.font = '600 14px "SF Mono", Menlo, monospace';
+        p4ctx.fillText(`${i * 7.5}s`, gx - 10, h - 10);
+      }
+
+      // Redline
+      p4ctx.setLineDash([8, 6]);
+      p4ctx.strokeStyle = '#dc2626'; p4ctx.lineWidth = 2;
+      p4ctx.beginPath(); p4ctx.moveTo(ox, redY); p4ctx.lineTo(ex, redY); p4ctx.stroke();
+      p4ctx.setLineDash([]);
+      p4ctx.fillStyle = '#dc2626'; p4ctx.font = '700 15px "SF Mono", Menlo, monospace';
+      p4ctx.fillText('33.8°C 热红线', ex - 122, redY - 10);
+
+      const drawRay = (pts, col, lw, label, lx, ly) => {
+        p4ctx.strokeStyle = col; p4ctx.lineWidth = lw;
+        p4ctx.beginPath();
+        pts.forEach(([x, y], idx) => idx === 0 ? p4ctx.moveTo(x, y) : p4ctx.lineTo(x, y));
+        p4ctx.stroke();
+        p4ctx.fillStyle = col; p4ctx.font = '700 15.5px "PingFang SC", sans-serif';
+        p4ctx.fillText(label, lx, ly);
+      };
+
+      const midX = ox + (ex - ox) * (p4Mode === '3g' ? 0.45 : (p4Mode === '9g' ? 0.25 : 0.24));
+      if (p4Mode !== '3g') {
+        const badCol = p4Mode === '9g' ? '#dc2626' : '#d97706';
+        const badTxt = p4Mode === '9g' ? '纯 Meter 越线 → 34.39°C' : '盲目迁 B3 → B3 烧至 35.61°C';
+        drawRay([[ox, oy], [ox + (ex-ox)*0.34, h*rayState.badY1], [ex, h*rayState.badY2]], badCol, 2.5, badTxt, ox + (ex-ox)*0.40, h*0.16);
+      }
+      const goodCol = p4Mode === '3g' ? '#0d9488' : (p4Mode === '9g' ? '#0284c7' : '#7c3aed');
+      const goodTxt = p4Mode === '3g' ? '3G Meter 稳态 33.63°C（安全余量 0.17°C）' : (p4Mode === '9g' ? '0.89 ms 抢先迁 B3 → A2 33.20°C (0.0s 越限)' : '5s 自校准拒迁 + prio=320 → A2 33.32 / B3 32.84°C');
+      const gPts = [[ox, oy], [midX, h*rayState.goodY1], [ex, h*rayState.goodY2]];
+      drawRay(gPts, goodCol, 4, goodTxt, ox + (ex-ox)*0.16, h*0.72);
+
+      // Flying pulse dot along good trajectory
+      const u = (tAnim * 0.42) % 1;
+      const seg = u < 0.3 ? u / 0.3 : (u - 0.3) / 0.7;
+      const [pA, pB] = u < 0.3 ? [gPts[0], gPts[1]] : [gPts[1], gPts[2]];
+      const px = pA[0] + (pB[0] - pA[0]) * seg, py = pA[1] + (pB[1] - pA[1]) * seg;
+      p4ctx.fillStyle = goodCol;
+      p4ctx.beginPath(); p4ctx.arc(px, py, 5.5, 0, Math.PI * 2); p4ctx.fill();
+
+      p4ctx.fillStyle = '#0f172a'; p4ctx.beginPath(); p4ctx.arc(ox, oy, 5.5, 0, Math.PI * 2); p4ctx.fill();
+      p4ctx.fillStyle = '#334155'; p4ctx.font = '700 12px "SF Mono", Menlo, monospace';
+      p4ctx.fillText('33.2°C', 4, oy + 4);
+    }
+  }
+
+  requestAnimationFrame(renderLoop);
+}
+animateCounters(slides[0]);
+requestAnimationFrame(renderLoop);
+</script>
+</body>
+</html>

@@ -27,10 +27,10 @@ const DICT = {
 
   // Scenario bar
   scenarioLabel: { zh: "工况：", en: "Scenario:" },
-  scNormal: { zh: "正常基线", en: "Baseline" },
-  scDdos: { zh: "P0: DDoS 流量洪泛", en: "P0: DDoS Flood" },
-  scScan: { zh: "P0: 东西向横向扫描", en: "P0: East-West Scan" },
-  scSpine: { zh: "P1: Spine 主干断链", en: "P1: Spine Failure" },
+  scNormal: { zh: "正常", en: "Baseline" },
+  scDdos: { zh: "DDoS", en: "DDoS" },
+  scScan: { zh: "横向扫描", en: "Scan" },
+  scSpine: { zh: "Spine 断链", en: "Spine Down" },
   resetBtn: { zh: "复位基线", en: "Reset" },
   ipadLanLabel: { zh: "iPad 局域网地址：", en: "iPad LAN URL:" },
   tabTelemetry: { zh: "实时遥测", en: "Telemetry" },
@@ -51,6 +51,8 @@ const DICT = {
   badgeIsolated: { zh: "s2-eth3 已隔离", en: "s2-eth3 Isolated" },
   badgeProtected: { zh: "已清洗保护", en: "Protected" },
   badgeScrubbing: { zh: "清洗牵引中", en: "Scrubbing" },
+  badgeThermalPingPong: { zh: "热乒乓过温!", en: "Thermal Ping-Pong!" },
+  badgeHybridProtected: { zh: "prio=320 协同保护", en: "prio=320 Guarded" },
   badgeScrubber: { zh: "安全清洗机柜", en: "Scrubber" },
   badgeEdge: { zh: "边界网关", en: "Edge Gateway" },
   badgeSpine1: { zh: "Spine-1 核心", en: "Spine-1" },
@@ -131,40 +133,56 @@ const DICT = {
   kpiLatencyMininetTag: { zh: "h1→h3 实测", en: "h1→h3 Live" },
   kpiLatencySimTag: { zh: "h1→h3 往返", en: "h1→h3 E2E" },
   kpiLoss: { zh: "业务丢包率", en: "Packet Loss" },
+  kpiLossControlled: { zh: "可控降级 (prio=320)", en: "Controlled (prio=320)" },
+  kpiThermal: { zh: "双柜热安全 (A2/B3)", en: "Thermal (A2 / B3)" },
+  kpiThermalSafe: { zh: "红线 33.8°C", en: "Redline 33.8°C" },
+  kpiThermalBreach: { zh: "超红线!", en: "OVERHEAT!" },
   kpiPue: { zh: "机房能效比 (PUE)", en: "Avg PUE" },
   pueLabel: { zh: "能效比 PUE", en: "PUE" },
 
   guideNormal: {
-    zh: "机房运行正常：8 台机柜业务平稳。点击上方任意「故障场景」按钮（或用 iPad 遥控）开始演示。",
-    en: "Fabric Healthy: All 8 racks operating normally. Click any fault scenario above (or on iPad) to begin.",
+    zh: "8 机柜运行正常，点上方「6分钟剧本」或故障按钮开始演示。",
+    en: "All 8 racks healthy. Pick a Demo Script or scenario above.",
   },
   guideDdosAttack: {
-    zh: "正在遭受 DDoS 攻击：外部大流量正通过边界网关(Rack-B4)冲击 Rack-A2 业务机柜！",
-    en: "DDoS Attack Active: External flood hitting Rack-A2 via Edge Gateway (Rack-B4)!",
+    zh: "DDoS 告警：Rack-B4 边界大流量冲击 Rack-A2！",
+    en: "DDoS Alert: Flood hitting Rack-A2 via Rack-B4!",
   },
   guideDdosMitigated: {
-    zh: "清洗策略已生效：OpenFlow 流表已将 97% 恶意流量牵引至 Rack-B3 清洗机柜，业务丢包已恢复！",
-    en: "Scrubbing Active: 97% malicious traffic diverted to Rack-B3 Scrubber; packet loss restored!",
+    zh: "无损清洗已生效：97% 洪泛牵引至 Rack-B3，0% 丢包 · 双柜安全。",
+    en: "Scrubbing Active: 97% flood diverted to B3, 0% loss.",
   },
   guideDdosMeterMitigated: {
-    zh: "动态限流已收敛：OpenFlow Meter 已将业务丢包压降至安全阈值内，且 Rack-A2 温度未越 33.8°C 红线，无需占用清洗机柜！",
-    en: "Adaptive Meter Converged: Packet loss stabilized below threshold with Rack-A2 under 33.8°C redline; scrubber not required!",
+    zh: "Meter 限流已收敛：A2 < 33.8°C 红线，省清洗 100%！",
+    en: "Meter Converged: A2 under 33.8°C, 100% scrubber saved!",
+  },
+  guideDdosHybridMitigated: {
+    zh: "防热乒乓生效：prio=320 上游削峰压稳 A2/B3（4.5% 可控降级）。",
+    en: "Anti-PingPong Active: prio=320 guard keeps A2/B3 < 33.8°C (4.5% loss).",
+  },
+  guideDdosThermalPingPong: {
+    zh: "🚨 被动温度计热乒乓振荡！A2 ↔ B3 轮流突破 33.8°C，请切回「孪生前瞻 ON」！",
+    en: "🚨 Passive Thermal Ping-Pong! A2 <-> B3 oscillating > 33.8°C — switch to Predictive ON!",
+  },
+  guideDdosThermalBreach: {
+    zh: "⚠️ 热越限：Rack-A2 突破 33.8°C 红线，纯限流无法解除热过载！",
+    en: "⚠️ Thermal Breach: Rack-A2 > 33.8°C redline!",
   },
   guideScanAttack: {
-    zh: "内网横向渗透告警：失陷主机 Rack-A2 18U (host3) 正在向相邻机柜发起端口扫描！",
-    en: "East-West Scan Alert: Compromised host3 (Rack-A2 18U) is probing neighboring racks!",
+    zh: "横向渗透告警：Rack-A2 18U (host3) 正在扫描相邻机柜！",
+    en: "Scan Alert: host3 (Rack-A2 18U) probing neighbors!",
   },
   guideScanMitigated: {
-    zh: "端口微隔离已生效：已在 leaf2 下发 DROP 流表精准阻断 host3 (s2-eth3)，同机柜正常主机 host4 零影响！",
-    en: "Micro-Segmentation Active: s2-eth3 (host3) isolated via DROP rule; same-rack host4 is 0% affected!",
+    zh: "微隔离已生效：DROP s2-eth3 精准阻断 host3，同柜 host4 0% 误伤。",
+    en: "Micro-Seg Active: s2-eth3 isolated, host4 0% affected.",
   },
   guideSpineAttack: {
-    zh: "主干链路故障：核心 Spine-1 (Rack-B1) 四条光纤全部中断，跨机柜通信严重丢包！",
-    en: "Spine-1 Uplink Down: Core links on Rack-B1 lost; cross-rack traffic experiencing heavy loss!",
+    zh: "Spine-1 断链：核心上联中断，跨机柜严重丢包！",
+    en: "Spine-1 Down: Core uplink lost, cross-rack loss!",
   },
   guideSpineMitigated: {
-    zh: "动态重路由已生效：SDN 控制器已通过 ECMP 将业务平滑切换至 Spine-2 (Rack-B2) 绕行！",
-    en: "Dynamic Reroute Active: Traffic smoothly migrated to Spine-2 (Rack-B2) via ECMP!",
+    zh: "毫秒快切已生效：ECMP 平滑切换至 Spine-2 (Rack-B2)。",
+    en: "Fast Failover Active: Traffic shifted to Spine-2.",
   },
 
   actScrubBtn: { zh: "一键牵引至清洗机柜 (Rack-B3)", en: "Divert to Scrubber (Rack-B3)" },
@@ -173,8 +191,8 @@ const DICT = {
   actRerouteBtn: { zh: "启用 SDN 动态重路由 (Spine-2)", en: "Enable Reroute (Spine-2)" },
 
   // 3D Aisle Labels & Device Roles
-  aisleFront: { zh: "前排：业务接入机柜区 (Rack-A1 ~ A4)", en: "Front Row: Leaf Access Racks (A1-A4)" },
-  aisleBack: { zh: "后排：核心交换与安全清洗区 (Rack-B1 ~ B4)", en: "Back Row: Core Spine & Security (B1-B4)" },
+  aisleFront: { zh: "A 排 · 业务接入", en: "Row A · Access" },
+  aisleBack: { zh: "B 排 · 核心与清洗", en: "Row B · Core & Scrub" },
   roleLeaf: { zh: "接入交换机 (ToR Leaf)", en: "ToR Leaf Switch" },
   roleSpine: { zh: "核心汇聚交换机 (Spine)", en: "Core Spine Switch" },
   roleScrubber: { zh: "DDoS 流量清洗中心", en: "DDoS Scrubber Appliance" },
@@ -195,22 +213,30 @@ const DICT = {
   fpWayRackA2: { zh: "检视 Rack-A2", en: "Inspect Rack-A2" },
   fpWayCrac: { zh: "精密空调区", en: "CRAC & PDU" },
   fpHint: {
-    zh: "WASD / 方向键漫游 · 左键拖拽环顾 · 点击机柜开门检视 · V 切换视角",
-    en: "WASD / Arrows walk · Drag look · Click rack to inspect · V toggle mode",
+    zh: "WASD / 方向键 / 滚轮缓步漫游 · 鼠标环顾 · 按 M / Esc 切换鼠标显示 · V 切回全景",
+    en: "WASD / Arrows / Wheel walk · Mouse look · Press M / Esc toggle cursor · V overview",
+  },
+  fpCursorLocked: {
+    zh: "鼠标已锁定 · 按 M 或 Esc 显示鼠标",
+    en: "Cursor Locked · Press M or Esc to Show Cursor",
+  },
+  fpCursorUnlocked: {
+    zh: "鼠标已显示 · 按 M 或点击画面重新锁定视角",
+    en: "Cursor Visible · Press M or Click Scene to Lock",
   },
   doorToggleOpen: { zh: "打开网门", en: "Open Door" },
   doorToggleClose: { zh: "关闭网门", en: "Close Door" },
 
   // Closed-Loop Auto-Pilot
-  autoPilotBtn: { zh: "自动闭环护航 (Auto-Pilot)", en: "Auto-Pilot Closed-Loop" },
+  autoPilotBtn: { zh: "自动闭环", en: "Auto-Pilot" },
   autoPilotSub: {
     zh: "热力学红线 33.8°C + 动态自适应限流，免人工自动处置",
     en: "33.8°C thermal redline + adaptive Meter, zero-touch mitigation",
   },
-  autoOnTag: { zh: "自动接管中", en: "AUTO ON" },
-  autoOffTag: { zh: "手动推演", en: "MANUAL" },
+  autoOnTag: { zh: "开启", en: "ON" },
+  autoOffTag: { zh: "手动", en: "MANUAL" },
   autoLockedBadge: { zh: "自动闭环托管中 · 手动策略已锁定", en: "Auto-Pilot Active · Manual Locked" },
-  switchManualBtn: { zh: "切回手动干预", en: "Switch to Manual" },
+  switchManualBtn: { zh: "切手动", en: "Manual" },
   autoManagedTag: { zh: "自动托管", en: "AUTO" },
 
   // 4-Step Manual Stepper & Live Calculation Readouts
@@ -226,6 +252,17 @@ const DICT = {
   kernelThermal: { zh: "热力学实时求解：", en: "Thermal Solver:" },
   kernelB3Ref: { zh: "清洗柜B3", en: "B3" },
   kernelJointCost: { zh: "网-热联合代价：", en: "Joint Cost (Net+Heat):" },
+  whatIfTitle: { zh: "孪生 30s 前瞻预演 (What-If)", en: "Twin 30s Lookahead (What-If)" },
+  whatIfMeter: { zh: "仅 Meter 限流：", en: "Meter Only:" },
+  whatIfScrub: { zh: "牵引 B3 清洗：", en: "Scrub @ B3:" },
+  whatIfHybrid: { zh: "协同削峰 (Hybrid)：", en: "Hybrid Guard:" },
+  whatIfBreach: { zh: "越线", en: "Breach" },
+  whatIfPingPong: { zh: "热乒乓越线", en: "Ping-Pong" },
+  whatIfSafe: { zh: "安全", en: "Safe" },
+  whatIfRecScrub: { zh: "推荐: 前瞻牵引 B3", en: "Rec: Preempt Scrub" },
+  whatIfRecMeter: { zh: "推荐: 保持 Meter", en: "Rec: Keep Meter" },
+  whatIfRecHybrid: { zh: "推荐: 防热乒乓协同降载", en: "Rec: Anti-PingPong Guard" },
+  calTitle: { zh: "在线热导自校准：", en: "Twin Calibration:" },
   realElapsedLabel: { zh: "本次实测耗时", en: "Measured MTTR" },
   padRackMatrixTitle: { zh: "8 机柜实时状态与热力速览（点击聚焦大屏）", en: "8-Rack Status & Thermal Matrix (Tap to Focus)" },
   qrBtn: { zh: "扫码控制", en: "Scan QR" },
@@ -235,6 +272,39 @@ const DICT = {
     en: "Ensure your phone or iPad is on the same Wi-Fi / hotspot",
   },
   qrClose: { zh: "关闭", en: "Close" },
+  demoLabel: { zh: "6分钟剧本：", en: "Demo Script:" },
+  demoPreset1: { zh: "① 轻载限流 (3G)", en: "1. Light Meter (3G)" },
+  demoPreset2: { zh: "② 重载热迁 (9G)", en: "2. Heavy Thermal (9G)" },
+  demoPreset3: { zh: "③ 微隔离 (Scan)", en: "3. Micro-Seg (Scan)" },
+  demoPreset4: { zh: "④ 毫秒快切 (Spine)", en: "4. Fast Failover" },
+  demoPreset5: { zh: "⑤ 防热乒乓 (B3降额)", en: "5. Anti-PingPong (B3)" },
+  demoPresetReset: { zh: "⑥ 复位基线", en: "6. Reset" },
+
+  // Dedicated 30s Lookahead HUD & Pad Panel
+  lookaheadHudTitle: { zh: "数字孪生 30s 物理前瞻", en: "30s Twin Lookahead" },
+  lookaheadStandby: { zh: "待机巡航", en: "STANDBY" },
+  lookaheadActive: { zh: "三策略推演", en: "3-WAY WHAT-IF" },
+  lookaheadStandbyHint: {
+    zh: "点剧本 ①/②/⑤ 触发三策略对比",
+    en: "Run Demo ①/②/⑤ for 3-way forecast",
+  },
+  lookaheadRedline: { zh: "红线", en: "Redline" },
+  lookaheadCollapse: { zh: "收起", en: "Hide" },
+  lookaheadExpand: { zh: "30s 前瞻", en: "30s Forecast" },
+  lookaheadMeterShort: { zh: "Meter 限流", en: "Meter" },
+  lookaheadScrubShort: { zh: "牵引 B3", en: "Scrub B3" },
+  lookaheadHybridShort: { zh: "协同削峰", en: "Hybrid" },
+  lookaheadCalLabel: { zh: "在线热导 Ĝth", en: "Online Ĝth" },
+  lookaheadModePred: { zh: "孪生前瞻 ON", en: "Predictive ON" },
+  lookaheadModePassive: { zh: "被动温度计对照", en: "Passive Baseline" },
+  lookaheadStaleBackend: {
+    zh: "检测到旧版后端，请重启 ./start.sh 加载 30s 预测曲线",
+    en: "Stale backend: restart ./start.sh for 30s traces",
+  },
+  lookaheadPassiveWarn: {
+    zh: "⚠ 被动对照：无预演，点「⑤」可见热乒乓振荡",
+    en: "⚠ Passive: no lookahead — run ⑤ for ping-pong",
+  },
 } as const;
 
 export type I18nKey = keyof typeof DICT;

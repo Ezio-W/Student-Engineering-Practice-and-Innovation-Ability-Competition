@@ -101,7 +101,7 @@ export function TelemetrySidebar({
         </span>
       </div>
 
-      {/* Live 5 Hz Computation Readout */}
+      {/* Live 10 Hz Computation Readout */}
       <div className="rounded-lg border border-sky-500/30 bg-slate-900/90 p-2.5 font-mono text-[10px]">
         <div className="mb-1.5 flex items-center justify-between text-sky-300">
           <span className="flex items-center gap-1.5 font-sans text-[11px] font-semibold">

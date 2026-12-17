@@ -66,13 +66,12 @@ function toRackId(shortId: string): string {
 }
 
 function computeRoomPue(racks: { pue: number; temp_out_c: number }[]): number {
-  if (racks.length === 0) return 1.24;
-  const meanPue = racks.reduce((acc, r) => acc + r.pue, 0) / racks.length;
+  if (racks.length === 0) return 1.28;
   const maxTemp = Math.max(...racks.map((r) => r.temp_out_c));
-  const hotspotExcess = Math.max(0, maxTemp - 32.5);
-  // Row-level CRAC over-cooling penalty driven by the hottest rack outlet temp
-  const cracPenalty = 0.032 * hotspotExcess + 0.008 * hotspotExcess * hotspotExcess;
-  const roomPue = Math.min(1.9, Math.max(1.2, meanPue + cracPenalty));
+  // Moore et al. (USENIX ATC 2005, HP Labs Utility Data Center) CRAC COP curve
+  const tSup = Math.max(15.0, 24.0 - Math.max(0.0, maxTemp - 32.5));
+  const cop = 0.0068 * tSup * tSup + 0.0008 * tSup + 0.458;
+  const roomPue = Math.min(1.9, Math.max(1.2, 1.0 + 1.0 / cop + 0.05));
   return Number(roomPue.toFixed(2));
 }
 
@@ -199,7 +198,7 @@ export function useDigitalTwin() {
             }
           }
 
-          if (baseFault === "ddos" && (st.policies.meter_rate_gbps !== null || st.policies.scrub)) {
+          if (baseFault === "ddos" && (st.policies.meter_rate_gbps !== null || st.policies.scrub || st.policies.hybrid_guard)) {
             ddosEnteredRegulationRef.current = true;
           }
 
@@ -210,10 +209,15 @@ export function useDigitalTwin() {
             if (a2) peakTempRef.current = Math.max(peakTempRef.current, a2.temp_out_c);
 
             const a2Temp = a2 ? a2.temp_out_c : 32.2;
+            const b3Rack = st.racks.find((r) => r.id === "B3");
+            const b3Temp = b3Rack ? b3Rack.temp_out_c : 30.6;
             const thresh = st.policies.thermal_threshold_c ?? 33.8;
+            const b3Overheated = b3Temp >= thresh;
+            const a2Overheated = a2Temp >= thresh;
             const meterLooksStable =
               baseFault === "ddos" &&
               !st.policies.scrub &&
+              !st.policies.hybrid_guard &&
               st.policies.meter_rate_gbps !== null &&
               st.fabric.loss_pct <= 2.5 &&
               a2Temp < thresh;
@@ -232,11 +236,12 @@ export function useDigitalTwin() {
               Date.now() - meterStableSinceRef.current >= 2000;
             meterConvergedRef.current = ddosMeterConverged;
 
-            const ddosScrubVerified = st.policies.scrub && st.fabric.loss_pct <= 5.0;
+            const ddosScrubVerified = st.policies.scrub && st.fabric.loss_pct <= 5.0 && !b3Overheated;
+            const ddosHybridVerified = Boolean(st.policies.hybrid_guard) && !a2Overheated && !b3Overheated;
             const spineRerouteVerified = st.policies.reroute && st.fabric.loss_pct <= 5.0;
 
             const isMitigated =
-              (baseFault === "ddos" && (ddosScrubVerified || ddosMeterConverged)) ||
+              (baseFault === "ddos" && (ddosScrubVerified || ddosMeterConverged || ddosHybridVerified)) ||
               (baseFault === "scan" && st.policies.isolate) ||
               (baseFault === "spine" && spineRerouteVerified);
 
@@ -435,6 +440,14 @@ export function useDigitalTwin() {
         await sendWireCommand("reset", {});
         return;
       }
+      if (action === "set_rack_cooling") {
+        const p = (value ?? {}) as { rack?: string; airflow_scale?: number };
+        await sendWireCommand("set_rack_cooling", {
+          rack: p.rack ?? "B3",
+          airflow_scale: Number(p.airflow_scale ?? 1.0),
+        });
+        return;
+      }
       if (action === "inject_scenario") {
         const sc = String(value || "normal");
         if (sc === "normal") {
@@ -502,7 +515,24 @@ export function useDigitalTwin() {
         return;
       }
       if (action === "set_auto_pilot") {
-        await sendWireCommand("set_auto_pilot", { enabled: Boolean(value) });
+        if (typeof value === "object" && value !== null) {
+          const obj = value as { enabled?: boolean; predictive_mode?: boolean };
+          await sendWireCommand("set_auto_pilot", {
+            enabled: Boolean(obj.enabled ?? true),
+            ...(obj.predictive_mode !== undefined
+              ? { predictive_mode: Boolean(obj.predictive_mode) }
+              : {}),
+          });
+        } else {
+          await sendWireCommand("set_auto_pilot", { enabled: Boolean(value) });
+        }
+        return;
+      }
+      if (action === "set_predictive_mode") {
+        await sendWireCommand("set_auto_pilot", {
+          enabled: true,
+          predictive_mode: Boolean(value),
+        });
       }
     },
     [attackRateDraft, sendUiSync, sendWireCommand],
@@ -595,11 +625,21 @@ export function useDigitalTwin() {
       else if (devices.some((d) => d.status === "down")) rackStatus = "down";
       else if (devices.some((d) => d.status === "warning")) rackStatus = "warning";
 
+      const thresh = st.policies.thermal_threshold_c ?? 33.8;
       if (rackId === "Rack-A2") {
-        if (st.attack.active && !st.policies.scrub) badgeKey = "badgeDdos";
-        else if (st.attack.active && st.policies.scrub) badgeKey = "badgeProtected";
-        else if (st.scan.active && !st.policies.isolate) badgeKey = "badgeScan";
-        else if (st.scan.active && st.policies.isolate) badgeKey = "badgeIsolated";
+        if (st.attack.active && st.policies.hybrid_guard) {
+          rackStatus = "warning";
+          badgeKey = "badgeHybridProtected";
+        } else if (st.attack.active && !st.policies.scrub) {
+          badgeKey = "badgeDdos";
+        } else if (st.attack.active && st.policies.scrub) {
+          badgeKey = "badgeProtected";
+        } else if (st.scan.active && !st.policies.isolate) {
+          badgeKey = "badgeScan";
+        } else if (st.scan.active && st.policies.isolate) {
+          badgeKey = "badgeIsolated";
+        }
+        if (r.temp_out_c >= thresh) rackStatus = "attack";
       } else if (rackId === "Rack-A3" && st.scan.active && !st.policies.isolate) {
         rackStatus = "warning";
         badgeKey = "badgeScanTarget";
@@ -609,7 +649,10 @@ export function useDigitalTwin() {
         badgeKey = st.policies.reroute ? "badgeFailover" : "badgeSpine2";
         if (st.policies.reroute) rackStatus = "warning";
       } else if (rackId === "Rack-B3") {
-        if (st.attack.active && st.policies.scrub) {
+        if (r.temp_out_c >= thresh) {
+          rackStatus = "attack";
+          badgeKey = "badgeThermalPingPong";
+        } else if (st.attack.active && st.policies.scrub) {
           rackStatus = "warning";
           badgeKey = "badgeScrubbing";
         } else {
@@ -617,7 +660,7 @@ export function useDigitalTwin() {
         }
       } else if (rackId === "Rack-B4") {
         badgeKey = "badgeEdge";
-        if (st.attack.active && !st.policies.scrub) rackStatus = "warning";
+        if (st.attack.active && !st.policies.scrub && !st.policies.hybrid_guard) rackStatus = "warning";
       }
 
       return {
@@ -643,8 +686,10 @@ export function useDigitalTwin() {
         const srcRack = nodeRackMap[l.a] || "Rack-B4";
         const dstRack = nodeRackMap[l.b] || "Rack-A1";
         let state = mapLinkState(l.state);
-        if (st.attack.active && !st.policies.scrub && (l.b === "leaf2" || l.a === "leaf2")) {
+        if (st.attack.active && !st.policies.scrub && !st.policies.hybrid_guard && (l.b === "leaf2" || l.a === "leaf2")) {
           state = "attack";
+        } else if (st.attack.active && st.policies.hybrid_guard && (l.b === "leaf2" || l.a === "leaf2")) {
+          state = "diverted";
         }
         const kind =
           l.b === "scrubber" || l.a === "scrubber"
@@ -719,7 +764,7 @@ export function useDigitalTwin() {
 
     const roomPue = computeRoomPue(racks);
 
-    // Live 5 Hz current metrics directly from wireState (every 200ms frame!)
+    // Live 10 Hz current metrics directly from wireState (every 100ms frame)
     const current_metrics: TelemetryPoint = {
       timestamp: new Date().toLocaleTimeString("en-GB", { hour12: false }),
       throughput_gbps: st.fabric.throughput_gbps,
@@ -733,12 +778,16 @@ export function useDigitalTwin() {
     const rackA2 = racks.find((r) => r.id === "Rack-A2");
     const rackB3 = racks.find((r) => r.id === "Rack-B3");
 
+    const thresh = st.policies.thermal_threshold_c ?? 33.8;
+    const b3Overheated = (rackB3?.temp_out_c ?? 30.6) >= thresh;
+    const a2Overheated = (rackA2?.temp_out_c ?? 31.6) >= thresh;
     const ddosMeterConverged = meterConvergedRef.current;
-    const ddosScrubVerified = st.policies.scrub && st.fabric.loss_pct <= 5.0;
+    const ddosScrubVerified = st.policies.scrub && st.fabric.loss_pct <= 5.0 && !b3Overheated;
+    const ddosHybridVerified = Boolean(st.policies.hybrid_guard) && !a2Overheated && !b3Overheated;
     const spineRerouteVerified = st.policies.reroute && st.fabric.loss_pct <= 5.0;
 
     const isMitigated =
-      (active_scenario === "ddos" && (ddosScrubVerified || ddosMeterConverged)) ||
+      (active_scenario === "ddos" && (ddosScrubVerified || ddosMeterConverged || ddosHybridVerified)) ||
       (active_scenario === "east_west_scan" && st.policies.isolate) ||
       (active_scenario === "spine_failure" && spineRerouteVerified);
 
@@ -790,7 +839,7 @@ export function useDigitalTwin() {
           traditional_latency_ms: peakRttRef.current > 1 ? peakRttRef.current : st.fabric.avg_rtt_ms,
           sdn_latency_ms: st.fabric.avg_rtt_ms,
           same_rack_impact_pct: 0,
-          mitigated: ddosScrubVerified || ddosMeterConverged,
+          mitigated: ddosScrubVerified || ddosMeterConverged || ddosHybridVerified,
         };
       }
       if (active_scenario === "east_west_scan") {
@@ -844,13 +893,18 @@ export function useDigitalTwin() {
         attack_rate_gbps: st.attack.active ? st.attack.intensity_gbps : attackRateDraft,
         meter_rate_gbps: st.policies.meter_rate_gbps,
         divert_scrubber: st.policies.scrub,
+        hybrid_guard: Boolean(st.policies.hybrid_guard),
         micro_segmentation: st.policies.isolate,
         dynamic_reroute: st.policies.reroute,
         auto_pilot: Boolean(st.policies.auto_pilot),
+        predictive_mode: st.policies.predictive_mode ?? true,
+        online_calibration: st.policies.online_calibration ?? true,
         thermal_threshold_c: st.policies.thermal_threshold_c ?? 33.8,
         auto_decision_reason: st.policies.auto_decision_reason ?? "",
         last_failover_ms: st.policies.last_failover_ms ?? null,
       },
+      forecast: st.forecast ?? null,
+      calibration: st.calibration ?? null,
       racks,
       links,
       flow_rules,

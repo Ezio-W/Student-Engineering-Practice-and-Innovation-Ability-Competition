@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Activity, Globe, Monitor, RefreshCw, Shield, Sliders, Zap } from "lucide-react";
+import { LookaheadPanel } from "../components/LookaheadPanel";
 import { useDigitalTwin } from "../hooks/useDigitalTwin";
 import { useI18n } from "../i18n/i18n";
 
@@ -69,6 +70,35 @@ export function PadPage() {
   const { snapshot, connected, sendCommand, notifyPadJoined } = useDigitalTwin();
   const { lang, toggleLang, t } = useI18n();
   const [meterDraft, setMeterDraft] = useState<number>(2.0);
+  const [activePreset, setActivePreset] = useState<number | null>(null);
+
+  const runDemoPreset = async (presetId: 1 | 2 | 3 | 4 | 5) => {
+    const keepPredictive = snapshot?.policies.predictive_mode ?? true;
+    setActivePreset(presetId);
+    await sendCommand("reset");
+    await sendCommand("set_auto_pilot", { enabled: true, predictive_mode: keepPredictive });
+    if (presetId === 1) {
+      sendCommand("set_view_mode", "thermal");
+      sendCommand("focus_rack", "Rack-A2");
+      await sendCommand("set_attack_rate", 3.0);
+    } else if (presetId === 2) {
+      sendCommand("set_view_mode", "thermal");
+      sendCommand("focus_rack", "Rack-A2");
+      await sendCommand("set_attack_rate", 9.0);
+    } else if (presetId === 3) {
+      sendCommand("set_view_mode", "xray");
+      await sendCommand("inject_scenario", "east_west_scan");
+    } else if (presetId === 4) {
+      sendCommand("set_view_mode", "xray");
+      await sendCommand("inject_scenario", "spine_failure");
+    } else {
+      sendCommand("set_view_mode", "thermal");
+      sendCommand("focus_rack", "Rack-B3");
+      await sendCommand("set_rack_cooling", { rack: "B3", airflow_scale: 0.75 });
+      await new Promise((resolve) => setTimeout(resolve, 2600));
+      await sendCommand("set_attack_rate", 9.0);
+    }
+  };
 
   useEffect(() => {
     if (connected) {
@@ -84,7 +114,16 @@ export function PadPage() {
     );
   }
 
-  const { active_scenario, policies, comparison, current_metrics, live_calc, view_mode } = snapshot;
+  const {
+    active_scenario,
+    policies,
+    comparison,
+    current_metrics,
+    live_calc,
+    view_mode,
+    forecast,
+    calibration,
+  } = snapshot;
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-y-auto bg-[#0b1120] p-3 text-slate-100">
@@ -113,7 +152,10 @@ export function PadPage() {
             {lang === "zh" ? "中文 / EN" : "EN / 中文"}
           </button>
           <button
-            onClick={() => sendCommand("reset")}
+            onClick={() => {
+              setActivePreset(null);
+              sendCommand("reset");
+            }}
             className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 active:scale-95"
           >
             <RefreshCw className="h-3.5 w-3.5" /> {t("resetBtn")}
@@ -126,6 +168,40 @@ export function PadPage() {
           </Link>
         </div>
       </header>
+
+      <div className="mb-2 flex shrink-0 flex-wrap items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950/90 px-3 py-1.5 text-xs">
+        <span className="font-semibold text-sky-300">{t("demoLabel")}</span>
+        {(
+          [
+            [1, t("demoPreset1")],
+            [2, t("demoPreset2")],
+            [3, t("demoPreset3")],
+            [4, t("demoPreset4")],
+            [5, t("demoPreset5")],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            onClick={() => void runDemoPreset(id)}
+            className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition active:scale-95 ${
+              activePreset === id && active_scenario !== "normal"
+                ? "border-sky-400 bg-sky-900/60 text-sky-100"
+                : "border-slate-700 bg-slate-900 text-slate-200 hover:border-sky-500/70"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+        <button
+          onClick={() => {
+            setActivePreset(null);
+            void sendCommand("reset");
+          }}
+          className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-emerald-500/70 hover:text-emerald-200 active:scale-95"
+        >
+          {t("demoPresetReset")}
+        </button>
+      </div>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-3">
         {/* Column 1: Fault Injection */}
@@ -412,6 +488,15 @@ export function PadPage() {
               </div>
             </div>
           </div>
+
+          {/* 30s Twin Lookahead & Online Calibration */}
+          <LookaheadPanel
+            variant="pad"
+            forecast={forecast}
+            calibration={calibration}
+            policies={policies}
+            onTogglePredictive={(enabled) => void sendCommand("set_predictive_mode", enabled)}
+          />
 
           {/* 8-Rack Mini Thermal & Status Matrix */}
           <div className="mt-3 rounded-xl border border-slate-800 bg-slate-900/80 p-3">

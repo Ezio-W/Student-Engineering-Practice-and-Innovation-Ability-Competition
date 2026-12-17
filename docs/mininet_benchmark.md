@@ -2,6 +2,7 @@
 
 > **测试环境**：Ubuntu 24.04 LTS (`192.168.14.128`) · Mininet + Open vSwitch 3.3.9 (`OpenFlow13`) · `2 Spine + 4 Leaf + 8 Host + 1 Scrubber + 1 Border`
 > **链路规格**：主机接入链路 `10 Mbps (0.3ms, queue=35)` · 核心汇聚链路 `50 Mbps (0.5ms)` · 真实发包工具 `iperf3` + `ping`
+> **测量口径说明**：下表为 Round 2 实测快照（当时采用 `ping -c 3` 探针，故 `3G/6G` 出现 `2/3 = 66.7%` 量化值；现 `mininet/vm_sdn_agent.py` 已升级主链路 `ping -c 10` 达 `10%` 步进分辨率）。另外，重路由 `24.4 ms` 为 `ovs-ofctl` 规则下发耗时，不含轮询探针检测周期。
 
 ---
 

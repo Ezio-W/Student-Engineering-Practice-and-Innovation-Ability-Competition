@@ -201,6 +201,7 @@ class MininetSdnManager:
     def _collect_flows(self) -> list[dict[str, Any]]:
         flows: list[dict[str, Any]] = []
         purpose_map = {
+            "0x3ed": "防热乒乓协同降载：核心层上游削峰 (prio=320)",
             "0x3e9": "DDoS 牵引至 Rack-B3 清洗机柜 (OpenFlow 1.3)",
             "0x3ea": "OpenFlow Meter 限速规则",
             "0x3eb": "端口级微隔离：DROP 10.0.2.3 (s2-eth3)",
@@ -303,7 +304,10 @@ class MininetSdnManager:
         if keep != "ddos":
             self.attack_active = False
             self.policies["scrub"] = False
+            self.policies["hybrid_guard"] = False
             self.policies["meter_rate_gbps"] = None
+            ovs_ofctl(["del-flows", "sp1", "cookie=0x3ed/-1"])
+            ovs_ofctl(["del-flows", "sp2", "cookie=0x3ed/-1"])
             ovs_ofctl(["del-flows", "sp1", "cookie=0x3e9/-1"])
             ovs_ofctl(["del-flows", "sp2", "cookie=0x3e9/-1"])
             ovs_ofctl(["del-flows", "s2", "cookie=0x3ea/-1"])
@@ -324,6 +328,19 @@ class MininetSdnManager:
                 for leaf_idx in range(1, 5):
                     ovs_ofctl(["del-flows", f"s{leaf_idx}", "cookie=0x3ec/-1"])
 
+    def _set_border_policing(self, kbps: int | None) -> None:
+        """Apply or clear OVS ingress rate policing on border ports (sp1-eth5, sp2-eth5)."""
+        for iface in ("sp1-eth5", "sp2-eth5"):
+            if kbps is None:
+                subprocess.run(["ovs-vsctl", "clear", "interface", iface, "ingress_policing_rate"], capture_output=True)
+                subprocess.run(["ovs-vsctl", "clear", "interface", iface, "ingress_policing_burst"], capture_output=True)
+            else:
+                burst = max(250, kbps // 2)
+                subprocess.run(
+                    ["ovs-vsctl", "set", "interface", iface, f"ingress_policing_rate={kbps}", f"ingress_policing_burst={burst}"],
+                    capture_output=True,
+                )
+
     def apply_command(self, action: str, params: dict[str, Any]) -> dict[str, Any]:
         with self.lock:
             is_mutating = action in (
@@ -331,6 +348,7 @@ class MininetSdnManager:
                 "inject_ddos",
                 "set_meter_rate",
                 "mitigate_scrub",
+                "mitigate_hybrid",
                 "inject_scan",
                 "micro_isolate",
                 "inject_link_failure",
@@ -352,14 +370,18 @@ class MininetSdnManager:
                 self.attack_active = False
                 self.scan_active = False
                 self.spine1_down = False
-                self.policies = {"meter_rate_gbps": None, "scrub": False, "isolate": False, "reroute": False}
+                self.policies = {"meter_rate_gbps": None, "scrub": False, "hybrid_guard": False, "isolate": False, "reroute": False}
+                ovs_ofctl(["del-flows", "sp1", "cookie=0x3ed/-1"])
+                ovs_ofctl(["del-flows", "sp2", "cookie=0x3ed/-1"])
                 ovs_ofctl(["del-flows", "sp1", "cookie=0x3e9/-1"])
                 ovs_ofctl(["del-flows", "sp2", "cookie=0x3e9/-1"])
+                self._set_border_policing(None)
                 ovs_ofctl(["del-flows", "s2", "cookie=0x3ea/-1"])
                 ovs_ofctl(["del-flows", "s2", "cookie=0x3eb/-1"])
                 for leaf_idx in range(1, 5):
                     ovs_ofctl(["del-flows", f"s{leaf_idx}", "cookie=0x3ec/-1"])
                 subprocess.run(["ovs-vsctl", "clear", "interface", "s2-eth3", "ingress_policing_rate"], capture_output=True)
+                self._set_border_policing(None)
                 if was_down:
                     for p in range(1, 7):
                         ovs_ofctl(["mod-port", "sp1", str(p), "up"])
@@ -380,8 +402,12 @@ class MininetSdnManager:
                 self.attack_intensity_gbps = gbps
                 self.attack_active = True
                 self.policies["scrub"] = False
+                self.policies["hybrid_guard"] = False
+                ovs_ofctl(["del-flows", "sp1", "cookie=0x3ed/-1"])
+                ovs_ofctl(["del-flows", "sp2", "cookie=0x3ed/-1"])
                 ovs_ofctl(["del-flows", "sp1", "cookie=0x3e9/-1"])
                 ovs_ofctl(["del-flows", "sp2", "cookie=0x3e9/-1"])
+                self._set_border_policing(None)
                 # Scale 1-20 Gbps UI intensity into 12-55 Mbps real Mininet UDP flood over 10M bottleneck
                 flood_mbps = max(12, min(55, int(gbps * 3.5)))
                 border = self.net.get("border")
@@ -394,14 +420,18 @@ class MininetSdnManager:
                 self.policies["meter_rate_gbps"] = float(rate) if rate is not None else None
                 if rate is None:
                     subprocess.run(["ovs-vsctl", "clear", "interface", "s2-eth3", "ingress_policing_rate"], capture_output=True)
+                    if not self.policies.get("hybrid_guard"):
+                        self._set_border_policing(None)
                     ovs_ofctl(["del-flows", "s2", "cookie=0x3ea/-1"])
                     return {"meter": None}
-                # Enforce rate policing on s2-eth3 + install OpenFlow rule marker
-                kbps = max(500, int(float(rate) * 1000))
+                # Enforce rate policing on s2-eth3 + upstream border ingress so DDoS flood is genuinely throttled
+                kbps = max(1200, int(float(rate) * 1000))
                 subprocess.run(
                     ["ovs-vsctl", "set", "interface", "s2-eth3", f"ingress_policing_rate={kbps}", f"ingress_policing_burst={kbps // 2}"],
                     capture_output=True,
                 )
+                if not self.policies.get("hybrid_guard"):
+                    self._set_border_policing(kbps)
                 ovs_ofctl([
                     "add-flow", "s2",
                     f"cookie=0x3ea,priority=200,ip,nw_dst=10.0.2.3,actions=mod_dl_dst:00:00:00:00:02:03,output:3",
@@ -412,6 +442,10 @@ class MininetSdnManager:
                 enabled = bool(params.get("enabled", True))
                 self.policies["scrub"] = enabled
                 if enabled:
+                    self.policies["hybrid_guard"] = False
+                    self._set_border_policing(None)
+                    ovs_ofctl(["del-flows", "sp1", "cookie=0x3ed/-1"])
+                    ovs_ofctl(["del-flows", "sp2", "cookie=0x3ed/-1"])
                     for sp in ["sp1", "sp2"]:
                         ovs_ofctl([
                             "add-flow", sp,
@@ -422,6 +456,27 @@ class MininetSdnManager:
                     ovs_ofctl(["del-flows", "sp1", "cookie=0x3e9/-1"])
                     ovs_ofctl(["del-flows", "sp2", "cookie=0x3e9/-1"])
                 return {"scrub": enabled}
+
+            if action == "mitigate_hybrid":
+                enabled = bool(params.get("enabled", True))
+                self.policies["hybrid_guard"] = enabled
+                if enabled:
+                    self.policies["scrub"] = False
+                    ovs_ofctl(["del-flows", "sp1", "cookie=0x3e9/-1"])
+                    ovs_ofctl(["del-flows", "sp2", "cookie=0x3e9/-1"])
+                    self._set_border_policing(2500)
+                    for sp in ["sp1", "sp2"]:
+                        ovs_ofctl([
+                            "add-flow", sp,
+                            f"cookie=0x3ed,priority=320,ip,nw_src={BORDER_IP},nw_dst=10.0.2.3,"
+                            f"actions=output:2",
+                        ])
+                else:
+                    ovs_ofctl(["del-flows", "sp1", "cookie=0x3ed/-1"])
+                    ovs_ofctl(["del-flows", "sp2", "cookie=0x3ed/-1"])
+                    if self.policies["meter_rate_gbps"] is None:
+                        self._set_border_policing(None)
+                return {"hybrid_guard": enabled}
 
             if action == "inject_scan":
                 self._kill_active_traffic()

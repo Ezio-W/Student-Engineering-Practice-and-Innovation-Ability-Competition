@@ -66,6 +66,7 @@ class Action(str, Enum):
     micro_isolate = "micro_isolate"
     enable_reroute = "enable_reroute"
     set_auto_pilot = "set_auto_pilot"
+    set_rack_cooling = "set_rack_cooling"
     set_engine = "set_engine"
     reset = "reset"
 
@@ -138,12 +139,49 @@ class Fabric(BaseModel):
 class Policies(BaseModel):
     meter_rate_gbps: float | None = None
     scrub: bool = False
+    hybrid_guard: bool = False
     isolate: bool = False
     reroute: bool = False
     auto_pilot: bool = False
+    predictive_mode: bool = True
+    online_calibration: bool = True
     thermal_threshold_c: float = 33.8
     auto_decision_reason: str = ""
     last_failover_ms: float | None = None
+
+
+class TwinCalibration(BaseModel):
+    enabled: bool = True
+    a2_g_th_est: float = 0.1471
+    b3_g_th_est: float = 0.1471
+    a2_drift_pct: float = 0.0
+    b3_drift_pct: float = 0.0
+    rmse_c: float = 0.0
+
+
+class PolicyForecast(BaseModel):
+    strategy: str
+    pred_loss_pct: float
+    pred_a2_peak_c: float
+    pred_a2_steady_c: float
+    pred_b3_steady_c: float
+    pred_pue: float
+    breaches_redline: bool
+    t_s: list[float] = Field(default_factory=list)
+    a2_trace_c: list[float] = Field(default_factory=list)
+    b3_trace_c: list[float] = Field(default_factory=list)
+
+
+class TwinForecast(BaseModel):
+    horizon_s: float = 30.0
+    compute_ms: float = 0.0
+    recommended: str = "none"
+    pingpong_risk: bool = False
+    active_attack: bool = False
+    threshold_c: float = 33.8
+    meter: PolicyForecast | None = None
+    scrub: PolicyForecast | None = None
+    hybrid: PolicyForecast | None = None
 
 
 class Attack(BaseModel):
@@ -207,6 +245,8 @@ class StateData(BaseModel):
     # `alert` 帧只负责"变化事件"，晚加入的客户端（例如演示中途连上的 iPad）
     # 靠这里的快照补齐，避免漏掉已经存在的告警。
     alerts: list["Alert"] = Field(default_factory=list)
+    forecast: TwinForecast | None = None
+    calibration: TwinCalibration | None = None
 
 
 class HelloData(BaseModel):

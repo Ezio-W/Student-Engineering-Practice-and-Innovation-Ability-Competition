@@ -218,8 +218,10 @@ function RackThermalPlume({ rack }: { rack: RackInfo }) {
 
   if (intensity < 0.06) return null;
 
+  const rearOffsetZ = pos[2] > 0 ? 0.55 : -0.55;
+
   return (
-    <group position={[pos[0], 2.55, pos[2] - 0.15]}>
+    <group position={[pos[0], 2.55, pos[2] + rearOffsetZ]}>
       <mesh material={material}>
         <planeGeometry args={[1.05, 1.55]} />
       </mesh>
@@ -256,13 +258,14 @@ export function ThermalCFDOverlay({
               [rx, 1.1, -1.42],
             ]}
           />
-          {/* Supply to Row A intake */}
+          {/* Supply to Central Cold Aisle (Row A intake, facing -Z) */}
           <ColdAirStreamline
             points={[
-              [rx, -0.22, 0.8],
-              [rx, -0.18, 3.18],
-              [rx, 0.32, 3.05],
-              [rx, 1.05, 2.72],
+              [-6.35, -0.22, 0.0],
+              [rx * 0.65, -0.22, 0.25],
+              [rx, -0.18, 0.68],
+              [rx, 0.35, 0.78],
+              [rx, 1.1, 1.42],
             ]}
           />
         </group>

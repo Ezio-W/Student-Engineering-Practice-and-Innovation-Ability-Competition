@@ -1,7 +1,7 @@
 """Live Mininet + OpenFlow 1.3 NetworkEngine adapter.
 
 Polls the Ubuntu VM `vm_sdn_agent.py` over HTTP (:8090) in a background thread
-so the 5 Hz WebSocket tick loop never blocks, and forwards commands live to OvS.
+so the 10 Hz WebSocket tick loop never blocks, and forwards commands live to OvS.
 """
 from __future__ import annotations
 
@@ -94,6 +94,7 @@ class MininetEngine(NetworkEngine):
             if (
                 self._mirror.attack.active
                 and not after.scrub
+                and not after.hybrid_guard
                 and self._mirror._auto_ddos_elapsed >= 2.0
                 and real_loss >= 30.0
             ):
@@ -107,6 +108,8 @@ class MininetEngine(NetworkEngine):
                 self._send_vm_async("set_meter_rate", {"rate_gbps": after.meter_rate_gbps})
             if after.scrub != before.scrub:
                 self._send_vm_async("mitigate_scrub", {"enabled": after.scrub})
+            if after.hybrid_guard != before.hybrid_guard:
+                self._send_vm_async("mitigate_hybrid", {"enabled": after.hybrid_guard})
             if after.isolate != before.isolate:
                 self._send_vm_async("micro_isolate", {"enabled": after.isolate})
             if after.reroute != before.reroute:
@@ -161,6 +164,8 @@ class MininetEngine(NetworkEngine):
 
     def apply_command(self, action: str, params: dict) -> dict:
         detail = self._mirror.apply_command(action, params)
+        if action == "set_rack_cooling":
+            return detail
         try:
             req = urllib.request.Request(
                 f"{self.agent_url}/api/command",

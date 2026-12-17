@@ -4,7 +4,7 @@
 > 任何字段改动必须同时改 `backend/app/protocol.py`（Pydantic 模型）与本文档，不允许只改一边。
 
 - 传输：WebSocket，路径 `/ws`，文本帧，UTF-8 JSON。
-- 推送频率：`state` / `flows` 5 Hz（`tick_hz=5`）；`alert` 事件驱动、立即推送。
+- 推送频率：`state` / `flows` 10 Hz（`tick_hz=10`）；`alert` 事件驱动、立即推送。
 - 指令通道：同一 socket 上行 `command`，下行 1:1 回复 `ack` 或 `error`。
 - REST 影子接口（调试用）：`GET /api/health`、`GET /api/state`、`GET /api/flows`、`POST /api/command`。
 
@@ -38,7 +38,7 @@
   "version": 1,
   "engine": "sim",
   "engines_available": ["sim", "mininet"],
-  "tick_hz": 5.0,
+  "tick_hz": 10.0,
   "server_time_ms": 1700000000123.0,
   "root_model": "2 Spine + 4 Leaf + 8 Host + 1 Scrubber + 1 Border",
   "topology": {
@@ -167,8 +167,10 @@
 | `mitigate_scrub` | `enabled`(bool) | 一键清洗 | 牵引至 Rack-B3，残差 3% |
 | `micro_isolate` | `enabled`(bool) | 一键微隔离 | 在 `s2-eth3` 下发 DROP |
 | `enable_reroute` | `enabled`(bool) | 动态重路由 | ECMP 切至 spine2 |
-| `set_engine` | `engine`: `sim` \| `mininet` | Day 6 | 当前仅 `sim`，`mininet` 返回 `engine_unavailable` |
-| `reset` | — | 复位 | 清空攻击/扫描/策略/告警 |
+| `set_auto_pilot` | `enabled`(bool), `predictive_mode`(bool), `online_calibration`(bool), `thermal_threshold_c`(float) | 自动闭环 | 启停快慢双闭环、30s 前瞻推演与在线热导自校准 |
+| `set_rack_cooling` | `rack`(`A1..B4`), `airflow_scale`(0.5–1.3) | 热失配/降额 | 模拟机柜风道衰减/冷却降额（如 `B3=0.75` 验证防热乒乓） |
+| `set_engine` | `engine`: `sim` \| `mininet` | 双引擎切换 | `sim` Python 仿真 ↔ Ubuntu VM `mininet` 热切换 |
+| `reset` | — | 复位 | 清空攻击/扫描/策略/告警并恢复标称风量 |
 
 指令是**幂等可重放**的：重复下发同一条只刷新状态，不叠加流量。清场用 `reset` 一条搞定，避免现场手忙脚乱。
 
@@ -182,9 +184,13 @@
 | Meter 限速 R | `allowed = min(offered, R)`，其余在交换机 meter 丢弃 | OpenFlow Meter（RFC 7014） |
 | 清洗牵引 | `offered = 业务 + 3% × 攻击` | 清洗机柜 97% 过滤效率 |
 | `fabric.avg_rtt_ms` | `1.25 + 0.2×负载 + 0.55×残余攻击 + 故障惩罚` | 排队长度的线性近似 |
-| 机柜功耗 | `P = 1.15 + 0.06×Gb/s + 0.09×残余攻击` kW | 工程经验系数 |
-| 温升/PUE | `T_in = 24 + 0.8(P-1.6)`，`T_out = T_in + 8.5 + 1.1(P-1.2)`，`PUE = 1.24 + 0.010(T_out-31.5)` | 同上，clip 到 1.20–1.90 |
+| 机柜功耗 | 服务器 `251–750 W`（Dell R760 SPECpower）+ ToR `375–600 W`（Cisco Nexus 93180）+ 清洗 `0.600 + 0.0125·G` kW（Poseidon） | 公开硬件手册与学术基准 |
+| 温升/PUE | `T_out = 24.0 + P / (ρ·c_p·V̇)`（ASHRAE TC 9.9），`COP = 0.0068·T_sup² + 0.0008·T_sup + 0.458`，`PUE = 1 + 1/COP + 0.05` | Moore et al. (2005)，clip 到 1.20–1.90 |
 | 链路切换 | 无重路由 RTT +4.8 ms 且跨柜丢包 72%；重路由后 +2.4 ms、0 丢包 | 对比传统 STP 收敛（秒级） |
+
+- `state.policies` 新增 `hybrid_guard`（防热乒乓核心层 `prio=320` 上游削峰）、`online_calibration`（在线热导自校准开关）；
+- `state.forecast`（`TwinForecast`）包含 `recommended`（`meter` | `scrub` | `hybrid`）、`pingpong_risk` 及 `meter`/`scrub`/`hybrid` 三路 30s 推演结果；
+- `state.calibration`（`TwinCalibration`）包含 `enabled`、`a2_g_th_est`、`b3_g_th_est`、`a2_drift_pct`、`b3_drift_pct`、`rmse_c`。
 
 这些是**可解释的工程近似**，不是抓包实测值——答辩时必须这么讲（见手册 Q1/Q4 口径）。
 
