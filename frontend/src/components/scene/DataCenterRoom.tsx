@@ -12,6 +12,7 @@ import {
 import type { ViewMode } from "../../types/protocol";
 
 interface Props {
+  guided?: boolean;
   viewMode: ViewMode;
   isFirstPerson: boolean;
   frontLabel: string;
@@ -314,9 +315,11 @@ function PduCabinet({
 function ColdAisleContainment({
   isClay,
   isFirstPerson,
+  guided,
 }: {
   isClay: boolean;
   isFirstPerson: boolean;
+  guided: boolean;
 }) {
   const { camera } = useThree();
   const rightLeftDoorRef = useRef<THREE.Group>(null);
@@ -334,7 +337,7 @@ function ColdAisleContainment({
     const distRight = Math.hypot(camera.position.x - 3.05, camera.position.z - 0);
     const distLeft = Math.hypot(camera.position.x + 3.05, camera.position.z - 0);
 
-    const openRight = isFirstPerson && distRight < 2.6 ? 0.68 : 0;
+    const openRight = (guided && distRight < 4.6) || (isFirstPerson && distRight < 2.6) ? 0.68 : 0;
     const openLeft = isFirstPerson && distLeft < 2.6 ? 0.68 : 0;
 
     if (rightLeftDoorRef.current && rightRightDoorRef.current) {
@@ -370,22 +373,22 @@ function ColdAisleContainment({
   ) => (
     <group position={[xPos, 0, 0]}>
       {/* Aluminum portal frame */}
-      <mesh position={[0, 1.15, -1.46]} castShadow>
-        <boxGeometry args={[0.09, 2.3, 0.09]} />
+      <mesh position={[0, 1.19, -1.46]} castShadow>
+        <boxGeometry args={[0.09, 2.38, 0.09]} />
         <meshStandardMaterial color={frameColor} metalness={frameMetal} roughness={frameRough} />
       </mesh>
-      <mesh position={[0, 1.15, 1.46]} castShadow>
-        <boxGeometry args={[0.09, 2.3, 0.09]} />
+      <mesh position={[0, 1.19, 1.46]} castShadow>
+        <boxGeometry args={[0.09, 2.38, 0.09]} />
         <meshStandardMaterial color={frameColor} metalness={frameMetal} roughness={frameRough} />
       </mesh>
-      <mesh position={[0, 2.26, 0]} castShadow>
+      <mesh position={[0, 2.43, 0]} castShadow>
         <boxGeometry args={[0.1, 0.1, 3.02]} />
         <meshStandardMaterial color={frameColor} metalness={frameMetal} roughness={frameRough} />
       </mesh>
       {/* Left sliding glass leaf */}
-      <group ref={leftRef} position={[0, 1.11, -0.72]}>
+      <group ref={leftRef} position={[0, 1.20, -0.72]}>
         <mesh>
-          <boxGeometry args={[0.025, 2.18, 1.4]} />
+          <boxGeometry args={[0.025, 2.36, 1.4]} />
           <meshPhysicalMaterial
             color={isClay ? "#e2e8f0" : "#cce7f8"}
             transparent
@@ -396,7 +399,7 @@ function ColdAisleContainment({
           />
         </mesh>
         <mesh position={[0, 0, 0.68]}>
-          <boxGeometry args={[0.04, 2.18, 0.05]} />
+          <boxGeometry args={[0.04, 2.36, 0.05]} />
           <meshStandardMaterial color={frameColor} metalness={frameMetal} roughness={frameRough} />
         </mesh>
         <mesh position={[0.04, 0, 0.58]}>
@@ -405,9 +408,9 @@ function ColdAisleContainment({
         </mesh>
       </group>
       {/* Right sliding glass leaf */}
-      <group ref={rightRef} position={[0, 1.11, 0.72]}>
+      <group ref={rightRef} position={[0, 1.20, 0.72]}>
         <mesh>
-          <boxGeometry args={[0.025, 2.18, 1.4]} />
+          <boxGeometry args={[0.025, 2.36, 1.4]} />
           <meshPhysicalMaterial
             color={isClay ? "#e2e8f0" : "#cce7f8"}
             transparent
@@ -418,7 +421,7 @@ function ColdAisleContainment({
           />
         </mesh>
         <mesh position={[0, 0, -0.68]}>
-          <boxGeometry args={[0.04, 2.18, 0.05]} />
+          <boxGeometry args={[0.04, 2.36, 0.05]} />
           <meshStandardMaterial color={frameColor} metalness={frameMetal} roughness={frameRough} />
         </mesh>
         <mesh position={[0.04, 0, -0.58]}>
@@ -431,18 +434,18 @@ function ColdAisleContainment({
 
   return (
     <group>
-      {/* Roof skylight longitudinal beams */}
-      <mesh position={[0, 2.28, -1.46]} castShadow>
+      {/* Roof skylight longitudinal beams (raised clear of rack fronts/doors) */}
+      <mesh position={[0, 2.43, -1.46]} castShadow>
         <boxGeometry args={[6.1, 0.07, 0.07]} />
         <meshStandardMaterial color={frameColor} metalness={frameMetal} roughness={frameRough} />
       </mesh>
-      <mesh position={[0, 2.28, 1.46]} castShadow>
+      <mesh position={[0, 2.43, 1.46]} castShadow>
         <boxGeometry args={[6.1, 0.07, 0.07]} />
         <meshStandardMaterial color={frameColor} metalness={frameMetal} roughness={frameRough} />
       </mesh>
       {/* 4 Skylight cross mullions + transparent glass bays + recessed linear LEDs */}
       {[-2.28, -0.76, 0.76, 2.28].map((bx, i) => (
-        <group key={i} position={[bx, 2.29, 0]}>
+        <group key={i} position={[bx, 2.44, 0]}>
           <mesh position={[0.76, 0, 0]}>
             <boxGeometry args={[0.05, 0.06, 2.9]} />
             <meshStandardMaterial color={frameColor} metalness={frameMetal} roughness={frameRough} />
@@ -491,9 +494,9 @@ function OverheadCableTrays({ isClay }: { isClay: boolean }) {
 
   return (
     <group>
-      {/* Main Steel Ladder Trays above Row A & Row B (y = 2.86) */}
+      {/* Main Steel Ladder Trays above Row A & Row B (y = 3.12, raised clear of rack doors) */}
       {[2.10, -2.10].map((rz, idx) => (
-        <group key={idx} position={[0, 2.86, rz]}>
+        <group key={idx} position={[0, 3.12, rz]}>
           <mesh position={[0, 0, -0.22]} castShadow>
             <boxGeometry args={[8.4, 0.06, 0.03]} />
             <meshStandardMaterial color={steelColor} metalness={isClay ? 0.1 : 0.65} roughness={0.42} />
@@ -511,12 +514,12 @@ function OverheadCableTrays({ isClay }: { isClay: boolean }) {
           {/* Threaded suspension rods rising to ceiling (y = 3.85) */}
           {[-3.8, -1.3, 1.3, 3.8].map((sx) => (
             <group key={sx}>
-              <mesh position={[sx, 0.48, -0.22]}>
-                <cylinderGeometry args={[0.01, 0.01, 0.96, 6]} />
+              <mesh position={[sx, 0.365, -0.22]}>
+                <cylinderGeometry args={[0.01, 0.01, 0.73, 6]} />
                 <meshStandardMaterial color={steelColor} metalness={0.7} roughness={0.35} />
               </mesh>
-              <mesh position={[sx, 0.48, 0.22]}>
-                <cylinderGeometry args={[0.01, 0.01, 0.96, 6]} />
+              <mesh position={[sx, 0.365, 0.22]}>
+                <cylinderGeometry args={[0.01, 0.01, 0.73, 6]} />
                 <meshStandardMaterial color={steelColor} metalness={0.7} roughness={0.35} />
               </mesh>
             </group>
@@ -526,7 +529,7 @@ function OverheadCableTrays({ isClay }: { isClay: boolean }) {
 
       {/* Cross-aisle ladder bridges aligned with each rack column */}
       {[-2.28, -0.76, 0.76, 2.28].map((cx) => (
-        <group key={cx} position={[cx, 2.86, 0]}>
+        <group key={cx} position={[cx, 3.12, 0]}>
           <mesh position={[-0.18, 0, 0]} castShadow>
             <boxGeometry args={[0.025, 0.055, 4.2]} />
             <meshStandardMaterial color={steelColor} metalness={isClay ? 0.1 : 0.65} roughness={0.42} />
@@ -544,9 +547,9 @@ function OverheadCableTrays({ isClay }: { isClay: boolean }) {
         </group>
       ))}
 
-      {/* Industrial Safety-Yellow Fiber Optic Raceway (y = 2.58) */}
+      {/* Industrial Safety-Yellow Fiber Optic Raceway (y = 2.83) */}
       {[1.88, -1.88].map((rz, idx) => (
-        <group key={`y-${idx}`} position={[0, 2.58, rz]}>
+        <group key={`y-${idx}`} position={[0, 2.83, rz]}>
           <mesh castShadow>
             <boxGeometry args={[6.2, 0.06, 0.16]} />
             <meshStandardMaterial color={yellowColor} roughness={0.38} metalness={0.12} />
@@ -557,10 +560,10 @@ function OverheadCableTrays({ isClay }: { isClay: boolean }) {
       {Object.entries(RACK_COORDS).map(([id, [rx, , rz]]) => (
         <mesh
           key={`drop-${id}`}
-          position={[rx, 2.44, rz > 0 ? rz - 0.2 : rz + 0.2]}
+          position={[rx, 2.55, rz > 0 ? rz - 0.2 : rz + 0.2]}
           castShadow
         >
-          <boxGeometry args={[0.14, 0.26, 0.12]} />
+          <boxGeometry args={[0.14, 0.5, 0.12]} />
           <meshStandardMaterial color={yellowColor} roughness={0.4} metalness={0.1} />
         </mesh>
       ))}
@@ -568,7 +571,7 @@ function OverheadCableTrays({ isClay }: { isClay: boolean }) {
   );
 }
 
-export function DataCenterRoom({ viewMode, isFirstPerson, frontLabel, backLabel }: Props) {
+export function DataCenterRoom({ viewMode, isFirstPerson, frontLabel, backLabel, guided = false }: Props) {
   const isClay = viewMode === "thermal";
   const floorTex = useMemo(() => getFloorTileTextures(), []);
   const perfTex = useMemo(() => getPerforatedTileTextures(), []);
@@ -707,7 +710,7 @@ export function DataCenterRoom({ viewMode, isFirstPerson, frontLabel, backLabel 
       )}
 
       {/* Central Cold-Aisle Containment Pod */}
-      <ColdAisleContainment isClay={isClay} isFirstPerson={isFirstPerson} />
+      <ColdAisleContainment guided={guided} isClay={isClay} isFirstPerson={isFirstPerson} />
 
       {/* 2x High-Detail CRAC Precision Cooling Units + 1x PDU Cabinet */}
       <CracUnit position={[-6.85, 0, 0.0]} rotationY={Math.PI / 2} isClay={isClay} />

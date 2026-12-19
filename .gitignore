@@ -25,3 +25,6 @@ Thumbs.db
 Desktop.ini
 .vscode/
 .idea/
+
+# Local authentication for the SSH-forwarded defense timer
+/.defense-timing.token

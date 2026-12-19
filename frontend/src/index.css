@@ -30,3 +30,23 @@ body,
 ::-webkit-scrollbar-thumb:hover {
   background: #475569;
 }
+
+/* Projector-friendly readable typography (global small-text floor) */
+.text-\[9px\] { font-size: 11px !important; line-height: 1.3; }
+.text-\[10px\] { font-size: 12.5px !important; line-height: 1.3; }
+.text-\[11px\] { font-size: 13.5px !important; line-height: 1.35; }
+.text-xs { font-size: 13px; line-height: 1.35; }
+.text-sm { font-size: 15px; line-height: 1.4; }
+
+/* Normal mode: compress surrounding chrome so the 3D twin gets more room */
+.twin-normal-mode header { padding-top: 3px; padding-bottom: 3px; }
+.twin-normal-mode .hud-top { padding: 4px 10px !important; }
+.twin-normal-mode .hud-top .grid { gap: 6px !important; }
+.twin-normal-mode .hud-top .grid > div { padding: 3px 8px !important; }
+.twin-normal-mode .hud-top .mt-2 { margin-top: 4px !important; }
+.twin-normal-mode .hud-top .text-\[11px\] { font-size: 11.5px !important; line-height: 1.25; }
+.twin-normal-mode .hud-top .text-lg { font-size: 15px !important; line-height: 1.2; }
+.twin-normal-mode .hud-top .text-base { font-size: 14px !important; line-height: 1.2; }
+.twin-normal-mode .side-panel { width: 320px !important; }
+.twin-normal-mode .side-panel > div { padding: 8px !important; gap: 8px !important; }
+.twin-normal-mode .footer-bar { height: 28px !important; }

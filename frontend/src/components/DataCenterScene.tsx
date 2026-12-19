@@ -1,17 +1,53 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Canvas } from "@react-three/fiber";
-import { ContactShadows, Environment, Lightformer } from "@react-three/drei";
+import { Canvas, useThree } from "@react-three/fiber";
+import { ContactShadows, Environment, Html, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
 import { Compass, Footprints } from "lucide-react";
 import { useI18n, type I18nKey } from "../i18n/i18n";
 import type { LinkInfo, RackInfo, ViewMode } from "../types/protocol";
 import { CameraRig } from "./scene/CameraRig";
 import { DataCenterRoom } from "./scene/DataCenterRoom";
-import { FiberLinkTube, ThermalCFDOverlay } from "./scene/FiberLinksAndThermal";
+import { FiberLinkTube, StageTrafficRoute, ThermalCFDOverlay } from "./scene/FiberLinksAndThermal";
 import { ServerRack42U } from "./scene/ServerRack42U";
 import type { CameraMode, FpWaypointKey, OverviewPreset } from "./scene/constants";
+import { RACK_COORDS, RACK_D, RACK_H, RACK_W } from "./scene/constants";
+
+
+function FirstPersonCenterSelect({ onSelectRack }: { onSelectRack: (rackId: string) => void }) {
+  const { camera, scene, gl } = useThree();
+  useEffect(() => {
+    const dom = gl.domElement;
+    const onDown = (e: PointerEvent) => {
+      if (document.pointerLockElement !== dom) return;
+      if (e.button !== 0) return;
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(0, 0), camera);
+      const hits = ray.intersectObjects(scene.children, true);
+      for (const hit of hits) {
+        let obj: THREE.Object3D | null = hit.object;
+        while (obj) {
+          const rid = obj.userData?.rackId;
+          if (typeof rid === "string" && rid) {
+            onSelectRack(rid);
+            return;
+          }
+          obj = obj.parent;
+        }
+      }
+    };
+    dom.addEventListener("pointerdown", onDown);
+    return () => dom.removeEventListener("pointerdown", onDown);
+  }, [camera, scene, gl, onSelectRack]);
+  return null;
+}
 
 interface Props {
+  stageLocked?: boolean;
+  stagePhase?: number;
+  stagePair?: string | null;
+  stageOutcome?: { destination: string; context: string | null; path?: LinkInfo; label: string; contextLabel?: string };
+  lateralMode?: { active: boolean; isolated: boolean; phase?: number };
+  recenter?: number;
   racks: RackInfo[];
   links: LinkInfo[];
   viewMode: ViewMode;
@@ -21,6 +57,12 @@ interface Props {
 }
 
 export function DataCenterScene({
+  stageLocked = false,
+  stagePhase,
+  stagePair,
+  stageOutcome,
+  lateralMode,
+  recenter,
   racks,
   links,
   viewMode,
@@ -52,6 +94,7 @@ export function DataCenterScene({
 
   // Keyboard shortcut 'V' toggles between Panoramic Overview and First-Person Walkthrough
   useEffect(() => {
+    if (stageLocked) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -73,7 +116,7 @@ export function DataCenterScene({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [lockPointerNow]);
+  }, [lockPointerNow, stageLocked]);
 
   const handlePreset = (next: OverviewPreset) => {
     onResetCamera();
@@ -172,6 +215,7 @@ export function DataCenterScene({
         />
 
         <DataCenterRoom
+          guided={stageLocked}
           viewMode={viewMode}
           isFirstPerson={isFirstPerson}
           frontLabel={t("aisleFront")}
@@ -183,7 +227,9 @@ export function DataCenterScene({
             key={rack.id}
             rack={rack}
             viewMode={viewMode}
-            isFocused={focusedRack === rack.id}
+            stageLocked={stageLocked}
+            lateralMode={lateralMode}
+            isFocused={!stageOutcome && focusedRack === rack.id}
             isFirstPerson={isFirstPerson}
             badgeText={rack.badgeKey ? t(rack.badgeKey as I18nKey) : ""}
             onSelect={() => onSelectRack(rack.id)}
@@ -191,12 +237,36 @@ export function DataCenterScene({
         ))}
 
         {links.map((link) => (
-          <FiberLinkTube key={link.id} link={link} />
+          <FiberLinkTube key={link.id} link={link} subdued={Boolean(stageOutcome?.path)} />
         ))}
+        {stageOutcome?.path && <StageTrafficRoute key={stageOutcome.path.id} link={stageOutcome.path}/>}
+        {stageOutcome && [stageOutcome.destination, stageOutcome.context].map((id, i) => {
+          const coords = id ? RACK_COORDS[id] : undefined;
+          if (!id || !coords) return null;
+          const [x, , z] = coords;
+          return (
+            <group key={id} position={[x, 0, z]}>
+              {i === 0 && <mesh position={[0,RACK_H / 2 + .03,0]}>
+                <boxGeometry args={[RACK_W + .07,RACK_H + .07,RACK_D + .07]}/>
+                <meshBasicMaterial color="#a855f7" transparent opacity={.22} depthWrite={false}/>
+              </mesh>}
+              <Html position={[0, i ? 2.48 : 3.47, 0]} center zIndexRange={[9, 6]} style={{pointerEvents:"none"}}>
+                <div className={i ? "gs-rack-context" : "gs-rack-outcome"}>
+                  {id.replace("Rack-", "")} {i ? (stageOutcome.contextLabel ?? (stageOutcome.path ? "受保护业务柜" : "故障设备")) : stageOutcome.label}
+                </div>
+              </Html>
+            </group>
+          );
+        })}
 
         <ThermalCFDOverlay racks={racks} viewMode={viewMode} isFirstPerson={isFirstPerson} />
 
+        <FirstPersonCenterSelect onSelectRack={onSelectRack} />
         <CameraRig
+          stagePhase={stagePhase}
+          stagePair={stagePair}
+          recenter={recenter}
+          stageLocked={stageLocked}
           cameraMode={cameraMode}
           focusedRack={focusedRack}
           overviewPreset={overviewPreset}
@@ -220,10 +290,10 @@ export function DataCenterScene({
       )}
 
       {/* Top-right Dual-Perspective Toggle + Presets / Waypoints */}
-      <div className="absolute right-3 top-3 z-20 flex flex-col items-end gap-1.5">
+      <div className="scene-chrome scene-chrome-top absolute right-3 top-3 z-20 flex flex-col items-end gap-1.5">
         <div className="flex items-center gap-2">
           {/* Primary Camera Mode Toggle: Overview vs First-Person */}
-          <div className="flex items-center gap-0.5 rounded-lg border border-slate-700/80 bg-slate-900/90 p-1 backdrop-blur">
+          <div className="cam-toggle flex items-center gap-0.5 rounded-lg border border-slate-700/80 bg-slate-900/90 p-1 backdrop-blur">
             <button
               onClick={() => setCameraMode("overview")}
               className={`flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-semibold transition ${
@@ -319,7 +389,7 @@ export function DataCenterScene({
       </div>
 
       {/* Bottom-left compact Legend */}
-      <div className="pointer-events-none absolute bottom-3 left-3 z-20">
+      <div className="scene-chrome pointer-events-none absolute bottom-3 left-3 z-20">
         <div className="rounded-lg border border-slate-700/80 bg-slate-900/90 px-3 py-1.5 text-xs text-slate-300 backdrop-blur">
           <div className="flex flex-wrap items-center gap-3 text-[11px]">
             <span className="font-semibold text-slate-200">{t("legendTitle")}:</span>
@@ -356,7 +426,7 @@ export function DataCenterScene({
       {focusedRack && (
         <button
           onClick={onResetCamera}
-          className="absolute bottom-3 right-3 z-20 rounded-md border border-slate-600 bg-slate-900/95 px-3 py-1.5 text-xs font-medium text-slate-200 shadow hover:border-sky-400 hover:text-sky-300"
+          className="scene-chrome absolute bottom-3 right-3 z-20 rounded-md border border-slate-600 bg-slate-900/95 px-3 py-1.5 text-xs font-medium text-slate-200 shadow hover:border-sky-400 hover:text-sky-300"
         >
           {t("resetCamera")} ({focusedRack})
         </button>

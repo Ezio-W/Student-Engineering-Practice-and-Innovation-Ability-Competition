@@ -29,7 +29,7 @@ const FIBER_FRAG = `
   }
 `;
 
-export function FiberLinkTube({ link }: { link: LinkInfo }) {
+export function FiberLinkTube({ link, subdued = false }: { link: LinkInfo; subdued?: boolean }) {
   const src = RACK_COORDS[link.source_rack] || [0, 0, 0];
   const dst = RACK_COORDS[link.target_rack] || [0, 0, 0];
   const isPriority = link.state === "attack" || link.state === "diverted" || link.state === "scan";
@@ -39,21 +39,23 @@ export function FiberLinkTube({ link }: { link: LinkInfo }) {
     let pts: THREE.Vector3[];
 
     if (isEastWest) {
-      // Lateral east-west scan cleanly visible along front service aisle (18U height)
+      // Lateral east-west scan cleanly visible along cold-aisle front face (18U height)
+      const srcDir = src[2] > 0 ? -1 : 1;
+      const dstDir = dst[2] > 0 ? -1 : 1;
       pts = [
-        new THREE.Vector3(src[0], 1.15, src[2] + 0.56),
-        new THREE.Vector3(src[0], 1.24, src[2] + 0.82),
-        new THREE.Vector3(dst[0], 1.24, dst[2] + 0.82),
-        new THREE.Vector3(dst[0], 1.15, dst[2] + 0.56),
+        new THREE.Vector3(src[0], 1.0, src[2] + srcDir * 0.56),
+        new THREE.Vector3(src[0], 1.06, src[2] + srcDir * 0.82),
+        new THREE.Vector3(dst[0], 1.06, dst[2] + dstDir * 0.82),
+        new THREE.Vector3(dst[0], 1.0, dst[2] + dstDir * 0.56),
       ];
     } else {
       // Clean 90-degree routing nestled INSIDE the overhead cable trays & waterfall drops
       const trayY =
         link.kind === "scrubber"
-          ? 2.76
+          ? 3.04
           : link.source_node === "spine1" || link.target_node === "spine1"
-            ? 2.66
-            : 2.71;
+            ? 2.94
+            : 2.99;
       const zLane = link.source_node === "spine2" || link.target_node === "spine2" ? 0.08 : -0.08;
       pts = [
         new THREE.Vector3(src[0], 2.28, src[2]),
@@ -90,11 +92,11 @@ export function FiberLinkTube({ link }: { link: LinkInfo }) {
         uTime: { value: 0 },
         uSpeed: { value: isPriority ? 1.45 : 0.45 },
         uColor: { value: new THREE.Color(colorHex) },
-        uOpacity: { value: link.state === "down" ? 0.22 : isPriority ? 0.94 : 0.48 },
+        uOpacity: { value: subdued ? .15 : link.state === "down" ? 0.22 : isPriority ? 0.94 : 0.48 },
         uPulseBoost: { value: link.state === "down" ? 0.0 : isPriority ? 1.8 : 0.85 },
       },
     });
-  }, [colorHex, isPriority, link.state]);
+  }, [colorHex, isPriority, link.state, subdued]);
 
   useEffect(() => {
     return () => {
@@ -108,6 +110,48 @@ export function FiberLinkTube({ link }: { link: LinkInfo }) {
   });
 
   return <mesh geometry={geometry} material={material} />;
+}
+
+// Presentation overlay of the active topology link, lifted above the cable tray.
+export function StageTrafficRoute({ link }: { link: LinkInfo }) {
+  const arrows = useRef<THREE.Group>(null);
+  const reduced = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+  const curve = useMemo(() => {
+    const [a, , z] = RACK_COORDS[link.source_rack];
+    const [b, , endZ] = RACK_COORDS[link.target_rack];
+    return new THREE.CatmullRomCurve3([
+      new THREE.Vector3(a, 3.27, z),
+      new THREE.Vector3(THREE.MathUtils.lerp(a,b,.35), 3.5, z + .26),
+      new THREE.Vector3(THREE.MathUtils.lerp(a,b,.72), 3.5, endZ + .26),
+      new THREE.Vector3(b, 2.66, endZ),
+    ]);
+  }, [link.source_rack, link.target_rack]);
+  const geometry = useMemo(() => new THREE.TubeGeometry(curve, 40, .039, 8, false), [curve]);
+  const up = useMemo(() => new THREE.Vector3(0, 1, 0), []);
+  const tangent = useMemo(() => new THREE.Vector3(), []);
+  const start = useRef<number | null>(null);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  useFrame(({clock}) => {
+    const elapsed = clock.getElapsedTime();
+    const origin = start.current ??= elapsed;
+    arrows.current?.children.forEach((mesh, i) => {
+      const t = reduced ? .18 + i * .21 : ((elapsed - origin) * .48 + i / 4) % 1;
+      curve.getPointAt(t, mesh.position);
+      curve.getTangentAt(t, tangent);
+      mesh.quaternion.setFromUnitVectors(up, tangent);
+    });
+  });
+  return <>
+    <mesh geometry={geometry} renderOrder={4}>
+      <meshBasicMaterial color="#9333ea" depthTest={false} depthWrite={false}/>
+    </mesh>
+    <group ref={arrows}>
+      {[0,1,2,3].map(i => <mesh key={i} renderOrder={5}>
+        <coneGeometry args={[.10,.22,8]}/>
+        <meshBasicMaterial color="#f3d3ff" depthTest={false} depthWrite={false}/>
+      </mesh>)}
+    </group>
+  </>;
 }
 
 const AIRFLOW_FRAG = `

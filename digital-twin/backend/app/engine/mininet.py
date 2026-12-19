@@ -12,11 +12,14 @@ import time
 import urllib.request
 from typing import Any
 
-from ..protocol import Alert, Flow, StateData
+from pydantic import ValidationError
+
+from ..protocol import Alert, BusinessLoad, Flow, StateData
 from .base import CommandRejected, NetworkEngine
 from .sim import SimEngine
 
 DEFAULT_VM_URL = os.environ.get("MININET_AGENT_URL", "http://192.168.14.128:8090").rstrip("/")
+FAST_LOSS_MAX_AGE_MS = 10_000
 
 
 class MininetEngine(NetworkEngine):
@@ -29,6 +32,8 @@ class MininetEngine(NetworkEngine):
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
         self._cached_tel: dict[str, Any] = {}
+        self._cached_at = 0.0
+        self._next_meter_reconcile_at = 0.0
         self.connected = False
 
     def check_health(self) -> bool:
@@ -63,6 +68,7 @@ class MininetEngine(NetworkEngine):
                     data = json.loads(r.read().decode())
                 with self._lock:
                     self._cached_tel = data
+                    self._cached_at = time.monotonic()
                     self.connected = True
             except Exception:
                 self.connected = False
@@ -89,41 +95,123 @@ class MininetEngine(NetworkEngine):
         self._mirror.step(dt_s)
         after = self._mirror.policies
         if after.auto_pilot:
-            with self._lock:
-                real_loss = float(self._cached_tel.get("h1_h3_loss_pct") or 0.0)
-            if (
-                self._mirror.attack.active
-                and not after.scrub
-                and not after.hybrid_guard
-                and self._mirror._auto_ddos_elapsed >= 2.0
-                and real_loss >= 30.0
-            ):
-                after.scrub = True
-                after.meter_rate_gbps = None
-                after.auto_decision_reason = (
-                    f"[真机丢包越限触发] Mininet 实测丢包 {real_loss:.1f}% (Meter 无法压制) "
-                    f"-> 自动牵引至低温清洗机柜 Rack-B3"
-                )
-            if after.meter_rate_gbps != before.meter_rate_gbps:
-                self._send_vm_async("set_meter_rate", {"rate_gbps": after.meter_rate_gbps})
-            if after.scrub != before.scrub:
-                self._send_vm_async("mitigate_scrub", {"enabled": after.scrub})
-            if after.hybrid_guard != before.hybrid_guard:
-                self._send_vm_async("mitigate_hybrid", {"enabled": after.hybrid_guard})
+            # Follow the shared thermal decision. A cached VM ping sample can
+            # predate the Meter update and must not override it to force B3.
+            if after.hybrid_guard and not before.hybrid_guard:
+                # The VM's hybrid operation replaces diversion and applies the
+                # local guard. Do not race it with independent Meter changes.
+                self._send_vm_async("mitigate_hybrid", {"enabled": True})
+            elif before.scrub and not after.scrub and after.meter_rate_gbps is not None:
+                self._send_vm_async("set_meter_rate", {"rate_gbps": after.meter_rate_gbps, "replace_scrub": True})
+            else:
+                if after.meter_rate_gbps != before.meter_rate_gbps:
+                    self._send_vm_async("set_meter_rate", {"rate_gbps": after.meter_rate_gbps})
+                if after.scrub != before.scrub:
+                    self._send_vm_async("mitigate_scrub", {"enabled": after.scrub})
+                if after.hybrid_guard != before.hybrid_guard:
+                    self._send_vm_async("mitigate_hybrid", {"enabled": after.hybrid_guard})
             if after.isolate != before.isolate:
                 self._send_vm_async("micro_isolate", {"enabled": after.isolate})
             if after.reroute != before.reroute:
                 self._send_vm_async("enable_reroute", {"enabled": after.reroute})
+            if after.meter_rate_gbps == before.meter_rate_gbps:
+                self._reconcile_local_meter()
+
+    def _reconcile_local_meter(self) -> None:
+        """Retry a selected Meter if the active VM scenario has not applied it."""
+        policies = self._mirror.policies
+        attack = self._mirror.attack
+        now = time.monotonic()
+        if (not attack.active or policies.meter_rate_gbps is None or policies.scrub
+                or policies.hybrid_guard or now < self._next_meter_reconcile_at):
+            return
+        with self._lock:
+            tel, cache_age = dict(self._cached_tel), now - self._cached_at
+        vm_attack, vm_policy = tel.get("attack") or {}, tel.get("policies") or {}
+        epoch, age = tel.get("sample_epoch"), tel.get("sample_age_ms")
+        if (type(epoch) is not int or type(age) not in (int, float) or not 0 <= age + cache_age * 1000 <= 5000
+                or not vm_attack.get("active") or vm_attack.get("intensity_gbps") != attack.intensity_gbps
+                or vm_policy.get("hybrid_guard") or vm_policy.get("scrub")):
+            return
+        if vm_policy.get("meter_rate_gbps") is not None and tel.get("h3_egress_cap_mbps") is not None:
+            return
+        self._next_meter_reconcile_at = now + 3
+        self._send_vm_async("set_meter_rate", {"rate_gbps": policies.meter_rate_gbps, "expected_epoch": epoch})
 
     def snapshot(self) -> StateData:
         st = self._mirror.snapshot()
         st.engine = self.name
         with self._lock:
             tel = dict(self._cached_tel)
+            cache_age_ms = (time.monotonic() - self._cached_at) * 1000
         if tel.get("ok"):
+            load = tel.get("business_load")
+            if isinstance(load, dict) and cache_age_ms <= 5000:
+                load = dict(load)
+                age = load.get("age_ms")
+                if type(age) not in (float, int) or not 0 <= age + cache_age_ms <= 5000:
+                    load.pop("offered_mbps", None)
+                    load.pop("received_mbps", None)
+                try:
+                    st.fabric.business_load = BusinessLoad.model_validate(load)
+                except ValidationError:
+                    pass
+            sample_age = tel.get("sample_age_ms")
+            caps = None
+            fast_caps = tel.get("shaping_readback")
+            expected_kind = "hybrid" if st.policies.hybrid_guard else (
+                "meter" if st.policies.meter_rate_gbps is not None and not st.policies.scrub else None)
+            if isinstance(fast_caps, dict):
+                age = fast_caps.get("age_ms")
+                if (expected_kind is not None and fast_caps.get("kind") == expected_kind
+                        and type(age) in (float, int) and 0 <= age and age + cache_age_ms <= 5000):
+                    caps = fast_caps
+            vm_policies = tel.get("policies") or {}
+            matching_limiter = (st.policies.hybrid_guard and vm_policies.get("hybrid_guard")) or (
+                st.policies.meter_rate_gbps is not None and not st.policies.scrub and not st.policies.hybrid_guard
+                and vm_policies.get("meter_rate_gbps") is not None and not vm_policies.get("hybrid_guard")
+                and not vm_policies.get("scrub"))
+            if (type(sample_age) in (float, int)
+                    and 0 <= sample_age and sample_age + cache_age_ms <= FAST_LOSS_MAX_AGE_MS):
+                if "shaping_readback" not in tel and matching_limiter:
+                    caps = tel
+                scrub_rx = tel.get("scrub_rx_mbps")
+                if st.policies.scrub and type(scrub_rx) in (float, int) and 0 <= scrub_rx < float("inf"):
+                    st.fabric.scrub_rx_mbps = float(scrub_rx)
+            if caps is not None:
+                for field in ("h3_egress_cap_mbps", "h3_nominal_cap_mbps", "border_ingress_cap_mbps"):
+                    value = caps.get(field)
+                    if type(value) in (float, int) and 0 < value < float("inf"):
+                        setattr(st.fabric, field, float(value))
+                offered = caps.get("border_offered_mbps")
+                if type(offered) in (float, int) and 0 <= offered < float("inf"):
+                    st.fabric.border_offered_mbps = float(offered)
+                drops = caps.get("border_policer_drop_pps")
+                if type(drops) in (float, int) and 0 <= drops < float("inf"):
+                    st.fabric.border_policer_drop_pps = float(drops)
             # Overlay authentic Mininet measured RTT & packet loss on active scenario
             rtt = float(tel.get("h1_h3_rtt_ms") or st.fabric.avg_rtt_ms)
             loss = float(tel.get("h1_h3_loss_pct") or 0.0)
+            fast_loss = tel.get("h1_h3_loss_fast_pct")
+            fast_age = tel.get("h1_h3_loss_fast_age_ms")
+            if (type(fast_loss) in (float, int) and 0 <= fast_loss <= 100
+                    and type(fast_age) in (float, int) and fast_age >= 0
+                    and fast_age + cache_age_ms <= FAST_LOSS_MAX_AGE_MS):
+                loss = float(fast_loss)
+            if st.scan.active:
+                measured_loss = tel.get("h1_h4_loss_pct")
+                goodput = tel.get("h1_h4_udp_goodput_mbps")
+                measured_age = tel.get("sample_age_ms")
+            else:
+                measured_loss = fast_loss
+                goodput = tel.get("h1_h3_udp_goodput_mbps")
+                measured_age = fast_age
+            if (type(measured_loss) in (float, int) and 0 <= measured_loss <= 100
+                    and type(goodput) in (float, int) and 0 <= goodput < float("inf")
+                    and type(measured_age) in (float, int) and measured_age >= 0
+                    and measured_age + cache_age_ms <= FAST_LOSS_MAX_AGE_MS):
+                st.fabric.business_udp_goodput_mbps = float(goodput)
+                st.fabric.business_udp_loss_pct = float(measured_loss)
             if st.scan.active:
                 # During scan/micro-isolation, report healthy control host (h4) business loss & RTT
                 rtt4 = float(tel.get("h1_h4_rtt_ms") or st.fabric.avg_rtt_ms)
@@ -163,7 +251,7 @@ class MininetEngine(NetworkEngine):
         return out
 
     def apply_command(self, action: str, params: dict) -> dict:
-        detail = self._mirror.apply_command(action, params)
+        detail = {} if action == "set_business_profile" else self._mirror.apply_command(action, params)
         if action == "set_rack_cooling":
             return detail
         try:
@@ -203,6 +291,8 @@ class MininetEngine(NetworkEngine):
         except Exception as e:
             self.connected = False
             raise CommandRejected("vm_unreachable", f"Mininet VM 连接失败: {e}") from e
+        if action == "set_business_profile" and detail["vm"].get("applied") is not True:
+            raise CommandRejected("business_profile_rejected", "VM 未接受业务负载设置，请检查场景及基线")
         return detail
 
     def drain_alerts(self) -> list[Alert]:

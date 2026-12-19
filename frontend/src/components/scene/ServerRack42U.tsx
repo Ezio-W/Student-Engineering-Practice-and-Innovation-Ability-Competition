@@ -14,6 +14,8 @@ import type { RackInfo, ViewMode } from "../../types/protocol";
 interface Props {
   rack: RackInfo;
   viewMode: ViewMode;
+  stageLocked?: boolean;
+  lateralMode?: { active: boolean; isolated: boolean; phase?: number };
   isFocused: boolean;
   isFirstPerson: boolean;
   badgeText: string;
@@ -46,6 +48,8 @@ function PatchCableBundle({
 export function ServerRack42U({
   rack,
   viewMode,
+  stageLocked = false,
+  lateralMode,
   isFocused,
   isFirstPerson,
   badgeText,
@@ -95,9 +99,10 @@ export function ServerRack42U({
 
   // Smoothly swing perforated front mesh door open when focused or approached in First-Person
   useFrame((_, delta) => {
+    const frontSign = pos[2] > 0 ? -1 : 1;
     const distToRack = Math.hypot(
       camera.position.x - pos[0],
-      camera.position.z - (pos[2] + RACK_D / 2)
+      camera.position.z - (pos[2] + frontSign * (RACK_D / 2))
     );
     const shouldOpenDoor =
       !isThermal &&
@@ -130,14 +135,92 @@ export function ServerRack42U({
   return (
     <group
       position={[pos[0], RACK_FEET_H, pos[2]]}
+      userData={{ rackId: rack.id }}
       onClick={(e) => {
         e.stopPropagation();
+        if (document.pointerLockElement) return;
         if (e.delta > 4) return;
         onSelect();
       }}
     >
       {/* Rotatable physical rack body (Row A faces -Z into central Cold Aisle; Row B faces +Z) */}
       <group rotation={[0, rack.row === "A" ? Math.PI : 0, 0]}>
+      {stageLocked && isFocused && !lateralMode?.active && (
+        <group position={[0, rack.id === "Rack-B1" || rack.id === "Rack-B2" ? 2.04 : SERVER_Y_SLOTS[4], RACK_D / 2 + .01]}>
+          <mesh>
+            <boxGeometry args={[.86, .185, .008]}/>
+            <meshBasicMaterial color="#ffb020" transparent opacity={.22} depthWrite={false}/>
+          </mesh>
+          <Html position={rack.id === "Rack-B2" ? [0, .25, .015] : [.55, 0, .015]}
+            center={rack.id === "Rack-B2"} zIndexRange={[7,5]} style={{pointerEvents:"none"}}>
+            <div className="gs-target" style={rack.id === "Rack-B2" ? undefined : {transform:"translateY(-50%)"}}>
+              {rack.id === "Rack-B2" ? "B2 · 42U · Spine-2" : rack.id === "Rack-B1" ? "B1 · 42U · Spine-1" : "A2 · 18U · host3"}
+            </div>
+          </Html>
+        </group>
+      )}
+      {lateralMode?.active && rack.id === "Rack-A2" && (
+        <>
+          <group position={[0, SERVER_Y_SLOTS[4], RACK_D / 2 + 0.01]}>
+            <mesh>
+              <boxGeometry args={[0.84, 0.175, 0.008]} />
+              <meshBasicMaterial color={lateralMode.isolated ? "#f59e0b" : "#ef4444"} transparent opacity={0.24} depthWrite={false} />
+            </mesh>
+            <Html position={[0, -0.14, 0.02]} center distanceFactor={3.6} zIndexRange={[7, 5]} style={{ pointerEvents: "none" }}>
+              <div className={`gs-pin ${lateralMode.isolated ? "gs-pin-amber" : "gs-pin-red"}`}>
+                <i />{lateralMode.isolated ? "A2·18U host3 · 3号口已隔离" : "A2·18U host3 · 3号口"}
+              </div>
+            </Html>
+          </group>
+          {(lateralMode.phase ?? 3) >= 2 && (
+            <group position={[0, SERVER_Y_SLOTS[2], RACK_D / 2 + 0.01]}>
+              <mesh>
+                <boxGeometry args={[0.84, 0.175, 0.008]} />
+                <meshBasicMaterial color="#10b981" transparent opacity={0.2} depthWrite={false} />
+              </mesh>
+              <Html position={[0, 0.08, 0.02]} center distanceFactor={3.6} zIndexRange={[7, 5]} style={{ pointerEvents: "none" }}>
+                <div className="gs-pin gs-pin-green">
+                  <i />30U host4 · 4号口保留
+                </div>
+              </Html>
+            </group>
+          )}
+          {(lateralMode.phase ?? 3) >= 1 && (
+            <>
+              <mesh position={[-0.22, 2.04, RACK_D / 2 - 0.055]}>
+                <boxGeometry args={[0.06, 0.04, 0.025]} />
+                <meshBasicMaterial color={lateralMode.isolated ? "#f59e0b" : "#ef4444"} />
+              </mesh>
+              <mesh position={[0.24, 2.04, RACK_D / 2 - 0.055]}>
+                <boxGeometry args={[0.06, 0.04, 0.025]} />
+                <meshBasicMaterial color="#10b981" />
+              </mesh>
+              <Html position={[0, 2.15, RACK_D / 2 + 0.02]} center distanceFactor={3.6} zIndexRange={[8, 5]} style={{ pointerEvents: "none" }}>
+                <div className="gs-pin gs-pin-switch">
+                  <span style={{ color: lateralMode.isolated ? "#fde68a" : "#fecaca" }}>
+                    {lateralMode.isolated ? "3号口(s2-eth3) 阻断" : "3号口(s2-eth3) 源口"}
+                  </span>
+                  <em>|</em>
+                  <span style={{ color: "#a7f3d0" }}>4号口 保留</span>
+                </div>
+              </Html>
+            </>
+          )}
+        </>
+      )}
+      {lateralMode?.active && rack.id === "Rack-A3" && (
+        <group position={[0, SERVER_Y_SLOTS[4], RACK_D / 2 + 0.01]}>
+          <mesh>
+            <boxGeometry args={[0.84, 0.175, 0.008]} />
+            <meshBasicMaterial color={lateralMode.isolated ? "#10b981" : "#ef4444"} transparent opacity={0.22} depthWrite={false} />
+          </mesh>
+          <Html position={[0, -0.14, 0.02]} center distanceFactor={3.6} zIndexRange={[7, 5]} style={{ pointerEvents: "none" }}>
+            <div className={`gs-pin ${lateralMode.isolated ? "gs-pin-green" : "gs-pin-red"}`}>
+              <i />{lateralMode.isolated ? "A3·18U host5 · 已阻断安全" : "A3·18U host5 · 5号口"}
+            </div>
+          </Html>
+        </group>
+      )}
       {/* 4 Adjustable Leveling Feet (sitting on y = 0 raised floor) */}
       {[
         [-RACK_W / 2 + 0.08, -RACK_D / 2 + 0.08],
@@ -374,7 +457,7 @@ export function ServerRack42U({
                         opacity={0.38}
                       />
                     </mesh>
-                    {isFocused && rack.id === "Rack-A2" && (
+                    {!stageLocked && isFocused && rack.id === "Rack-A2" && (
                       <Html position={[0.48, 0.04, 0.28]} center zIndexRange={[4, 0]}>
                         <div className="pointer-events-none select-none whitespace-nowrap rounded border border-red-400/80 bg-slate-950/90 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-red-200 shadow">
                           18U · host-3
@@ -433,7 +516,7 @@ export function ServerRack42U({
       </group>
 
       {/* Floating Minimal Engineering Callout */}
-      <Html position={[0, RACK_H + 0.22, 0]} center zIndexRange={[4, 0]}>
+      {!stageLocked && <Html position={[0, RACK_H + 0.22, 0]} center zIndexRange={[4, 0]}>
         <div ref={labelRef} className="transition-opacity duration-200">
           <button
             onClick={(e) => {
@@ -456,7 +539,7 @@ export function ServerRack42U({
             {effectiveBadge && <span className="text-[9px] opacity-90">{effectiveBadge}</span>}
           </button>
         </div>
-      </Html>
+      </Html>}
     </group>
   );
 }

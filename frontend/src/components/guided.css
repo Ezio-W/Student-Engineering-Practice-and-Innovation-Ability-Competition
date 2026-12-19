@@ -1,0 +1,195 @@
+.gs {height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr) auto; color:#f1f5f9; background:#080f20; font-variant-numeric:tabular-nums}
+.gs header,.gs footer,.gs button,.gs-scene,.gs ol,.gs li,.gs-tools,.gs-clock span {display:flex;align-items:center}
+.gs header,.gs footer {justify-content:space-between;gap:2vw;padding:0 2.5vw;background:#070e1e}
+.gs header {min-height:9vh; border-bottom:1px solid #334155}
+.gs-scene {gap:1vw;font-size:1.38vw;font-weight:650}
+.gs-scene span {color:#fcd34d;font-size:1.12vw}
+.gs ol {gap:1.55vw;color:#a7b5c9}
+.gs li {gap:.45vw;font-size:1.13vw;position:relative;line-height:9vh}
+.gs li[aria-current] {color:#fcd34d; font-weight:700}
+.gs li[aria-current]::after {content:"";position:absolute;bottom:0;width:100%;height:3px;background:#fbbf24}
+.gs li.done {color:#6ee7b7}
+.gs li b {font-size:1vw;line-height:1.55vw;border:1px solid;border-radius:50%;width:1.65vw;text-align:center}
+.gs :is(header,footer) button {gap:.36vw; border-radius:7px; padding:.55vw; font-size:1vw; color:#cbd5e1}
+.gs :is(header,footer) button:hover {background:#22334a;color:white}
+.gs button:focus-visible {outline:3px solid #fcd34d}
+.gs button:disabled {opacity:.55}
+.gs-room {position:relative;overflow:hidden;isolation:isolate}
+.gs-room .scene-chrome,.gs-room button span:nth-child(2) {display:none}
+.gs-room button:not(.gs-forecast button, .gs-views button) {font-size:clamp(12px,1vw,22px);padding:.16em .65em}
+.gs footer {min-height:19vh;padding-block:2vh;border-top:1px solid #334155}
+.gs-copy {flex:1}
+.gs h1 {font-size:2.22vw;line-height:1.36;font-weight:700;text-wrap:balance}
+.gs p {font-size:1.4vw;color:#e2e8f0;margin-top:1vh}
+.gs-clocks {display:grid;grid-template-columns:1fr 1fr;column-gap:1.8vw;row-gap:.6vh;border-left:1px solid #334155;padding-left:2vw}
+.gs-clock {min-width:15vw}
+.gs-clock span {gap:.42vw;color:#e2e8f0;font-size:clamp(14px,1.24vw,26px)}
+.gs-clock strong {display:block;white-space:nowrap;font:600 2.55vw/1.2 ui-monospace,monospace;margin-top:.55vh}
+.gs-clock small {font:500 1.24vw sans-serif;color:inherit}
+.gs-phase strong {color:#7dd3fc}
+.gs-note {grid-column:1/-1;font-size:clamp(12px,.97vw,22px);color:#b4c4d9}
+.gs .gs-go {font-size:1.18vw;padding:.85vw 1vw;background:#123c60;border:1px solid #3884ba;color:#e0f2fe;font-weight:600}
+.gs .gs-go:hover {background:#155581}
+.gs-room [role=alert] {position:absolute;top:4%;left:2.5vw;background:rgba(5,15,33,.93);border:1px solid #475569;border-radius:12px;padding:1.3vw;z-index:15;width:22vw;color:#cbd5e1;font-size:1vw}
+.gs-room [role=alert] {width:auto;color:#fecdd3;top:auto;bottom:3%}
+@media (max-width:1000px) {
+ .gs header {flex-wrap:wrap;padding-block:8px;gap:4px}
+ .gs ol {order:3;width:100%;justify-content:space-around}
+ .gs li {font-size:14px;line-height:36px}
+ .gs-scene,.gs button,.gs .gs-go,.gs-clock span {font-size:14px}
+ .gs p {font-size:15px}
+ .gs h1 {font-size:21px}
+}
+.gs .gs-nav {display:grid; gap:.65vh}
+.gs .gs-nav button {justify-content:center; min-width:8.5vw; padding:.48vw .75vw; font-size:1.12vw}
+.gs .gs-back {border:1px solid #42536a}
+.gs-forecast {position:absolute;left:2vw;top:4%;max-height:92%;overflow:auto;z-index:12;zoom:1.25}
+.gs-forecast > div {background:rgba(5,15,33,.95)}
+.forecast-reveal {
+  transform-box:fill-box;
+  transform-origin:left center;
+  animation:forecast-trace 1.35s linear both;
+}
+.forecast-sweep {
+  transform-box:view-box;
+  animation:forecast-cursor 1.35s linear both;
+}
+.forecast-verdict [class*="border-emerald-400"], .forecast-verdict [class*="border-violet-400"],
+.forecast-verdict [class*="border-cyan-400"] {
+  animation:forecast-choice .62s ease-out 1.2s both;
+}
+@keyframes forecast-trace {
+  from {transform:scaleX(.018)}
+  to {transform:scaleX(1)}
+}
+@keyframes forecast-cursor {
+  0% {transform:translateX(0);opacity:0}
+  8% {opacity:.75}
+  85% {opacity:.75}
+  100% {transform:translateX(100%);opacity:0}
+}
+@keyframes forecast-choice {
+  from {box-shadow:inset 0 0 0 1px transparent}
+  35% {box-shadow:inset 0 0 0 1px #d8b4fe}
+  to {box-shadow:inset 0 0 0 1px transparent}
+}
+@media (prefers-reduced-motion: reduce) {
+  .forecast-reveal, .forecast-sweep, .forecast-verdict > div {animation:none !important}
+  .forecast-sweep {display:none}
+}
+.gs-room .gs-target {padding:.38em .75em;border:1px solid #fbbf24;border-radius:6px;background:#10192b;color:#fde68a;font-size:clamp(16px,1.35vw,32px);font-weight:650;white-space:nowrap}
+.gs-room .gs-target::before {content:"";position:absolute;right:100%;top:50%;width:3vw;height:2px;background:#fbbf24}
+.gs-room .gs-pin {
+  pointer-events:none; display:inline-flex; align-items:center; gap:4px;
+  padding:1.5px 6px; border-radius:999px; opacity:0.88;
+  background:rgba(10,18,34,0.42); backdrop-filter:blur(4px);
+  border:1px solid rgba(148,163,184,0.35); color:#f1f5f9;
+  font-family:var(--font-mono, ui-monospace, monospace); font-size:9.5px; font-weight:600;
+  white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.2);
+}
+.gs-room .gs-pin i {width:4.5px; height:4.5px; border-radius:50%; display:inline-block; background:currentColor}
+.gs-room .gs-pin-red {border-color:rgba(248,113,113,0.55); color:#fecaca; background:rgba(69,10,10,0.45)}
+.gs-room .gs-pin-amber {border-color:rgba(251,191,36,0.55); color:#fde68a; background:rgba(45,26,6,0.46)}
+.gs-room .gs-pin-green {border-color:rgba(52,211,153,0.55); color:#a7f3d0; background:rgba(6,46,35,0.45)}
+.gs-room .gs-pin-switch {border-color:rgba(125,211,252,0.45); color:#e2e8f0; background:rgba(15,23,42,0.48); gap:5px}
+.gs-room .gs-pin-switch em {font-style:normal; opacity:0.45}
+@media (max-width:1400px), (max-height:760px) {.gs-forecast {zoom:1}}
+@media (max-width:1040px) {.gs-forecast {zoom:.8}.gs .gs-nav button {font-size:14px}.gs footer {gap:1vw}}
+
+.gs-views {
+  position:absolute; top:3%; right:2vw; z-index:16;
+  display:flex; align-items:center; gap:3px; padding:4px;
+  background:rgba(5,15,33,.94); border:1px solid #475569; border-radius:9px;
+}
+.gs .gs-views button {
+  color:#dbe7f4; padding:.42em .62em; gap:.35em;
+  font-size:clamp(13px,1vw,19px); border-radius:5px;
+}
+.gs .gs-views button:hover {background:#22334a}
+.gs .gs-views button[aria-pressed=true] {background:#075985;color:white}
+.gs .gs-views button:first-child[aria-pressed=true] {background:#493619;color:#fde68a}
+.gs-views kbd {font:600 .88em ui-monospace,monospace;opacity:.9}
+.gs-target {pointer-events:none}
+@media (max-width:900px) {
+ .gs .gs-views button {padding:.4em; font-size:12px}
+}
+
+.gs-route-key {
+  position:absolute;left:2vw;top:4%;z-index:14;pointer-events:none;
+  display:grid;gap:.5vh;padding:clamp(10px,1vw,20px);
+  background:#100d24;border:1px solid #8b5cf6;border-radius:10px;color:#f3e8ff;
+}
+.gs-route-key span,.gs-route-key small {font-size:clamp(12px,.9vw,18px);color:#d8c7f0}
+.gs-route-key strong {display:flex;align-items:center;gap:.55em;font-size:clamp(17px,1.36vw,29px)}
+.gs-rack-outcome,.gs-rack-context {white-space:nowrap;border-radius:7px;pointer-events:none}
+.gs-rack-outcome {
+  color:#faf5ff;background:#34155a;border:2px solid #c084fc;
+  padding:.38em .7em;font-size:clamp(18px,1.52vw,32px);font-weight:700;
+}
+.gs-rack-context {
+  color:#e2e8f0;background:#111c2d;border:1px solid #64748b;
+  padding:.27em .55em;font-size:clamp(11px,.9vw,18px);
+}
+
+/* Instrument readouts are deliberately distinct from the violet prediction HUD. */
+.gs-measurements {
+  position:absolute; right:2vw; top:clamp(80px,9vh,116px); z-index:13;
+  width:clamp(248px,24vw,480px); max-width:calc(100% - 4vw);
+  max-height:calc(100% - clamp(96px,11vh,132px)); overflow:auto;
+  border:1px solid #387583; border-radius:10px; background:#081821; color:#e4f9fb;
+}
+.gs-measurement-head {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px;
+  padding:clamp(10px,.9vw,18px); border-bottom:1px solid #244653; font-size:clamp(13px,1vw,20px); font-weight:650;
+}
+.gs-measurement-head > span:first-child {display:inline-flex;align-items:center;gap:8px}
+.gs-measurements .response-tradeoff {grid-template-columns:minmax(0,1fr)}
+.gs-measurements .response-tradeoff > div + div {border-left:0;border-top:1px solid #244653;padding:7px 0 0}
+.gs-readings {display:grid;grid-template-columns:repeat(2,minmax(0,1fr)); margin:0}
+.gs .gs-measurements-compact {width:max-content;max-width:min(62%, 22rem)}
+.gs-readings > div {min-width:0; padding:clamp(8px,.84vw,16px);border-bottom:1px solid #244653}
+.gs-readings > div:nth-child(odd) {border-right:1px solid #244653}
+.gs-readings > div:last-child:nth-child(odd) {grid-column:1 / -1;border-right:0}
+.gs-readings dt {color:#b6cdd4;font-size:clamp(12px,.87vw,18px)}
+.gs-readings dd {
+  margin:4px 0 0; display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 5px;
+  font:650 clamp(17px,1.9vw,39px)/1.1 ui-monospace,monospace;
+  font-variant-numeric:tabular-nums; color:#8af1e8; overflow-wrap:anywhere;
+}
+.gs-readings dd small {font:500 clamp(11px,.85vw,18px)/1.2 sans-serif;color:#b9d9de}
+.gs-readings .gs-reading-missing {font:500 clamp(12px,.9vw,18px)/1.5 sans-serif;color:#adcad2}
+.gs .gs-measurement-meta,.gs-measurement-evidence {margin:0;padding:8px 12px;font-size:clamp(11px,.8vw,16px);color:#b6cdd4}
+.gs-measurement-meta time {display:block;margin-top:3px}
+.gs-measurement-meta code,.gs-measurement-evidence pre {white-space:pre-wrap;overflow-wrap:anywhere}
+.gs-measurement-evidence summary {cursor:pointer;color:#8af1e8}
+.gs-measurement-evidence pre {margin-top:7px}
+.gs-model-tag {display:inline-block;margin-bottom:4px;padding:3px 7px;border-radius:4px;background:#21153b;color:#e9dcff;font-size:12px}
+.gs-clocks[data-measured="true"] .gs-clock strong {color:#8af1e8}
+.gs-clocks[data-measured="true"] .gs-note {color:#b8faf3}
+
+.gs-inline-reading {
+  display:inline-block;white-space:nowrap;vertical-align:baseline;
+  padding:.03em .36em .08em;line-height:1.35;
+  border:1px solid #34616c;border-radius:.3em;background:#102832;
+  color:#a7f6ee;font:650 .97em/1.35 ui-monospace,monospace;
+  font-variant-numeric:tabular-nums;
+}
+.gs-inline-reading small {font-size:.78em;color:#bfdade}
+.gs-load-accent {font-weight:750;color:#fcd875}
+.gs-clock .gs-clock-number {
+  display:inline-block;
+  padding:.08em .26em .12em;
+  border:1px solid #34616c;
+  border-radius:.26em;
+  background:#102832;
+  color:#a7f6ee;
+}
+.gs-clock .gs-clock-number small {color:#bfdade}
+.gs .gs-number {display:inline-grid;vertical-align:baseline;font:inherit;color:inherit}
+.gs .gs-number > span {grid-area:1/1;display:block;font:inherit;color:inherit}
+.gs-number-anchor {opacity:0;pointer-events:none}
+@media(max-width:650px) {
+  .gs-measurements {width:220px;top:72px;right:2vw}
+  .gs-measurement-head {padding:8px}
+  .gs-readings > div {padding:6px 8px}
+}

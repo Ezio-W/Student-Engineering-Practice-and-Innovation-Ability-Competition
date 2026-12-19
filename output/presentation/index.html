@@ -285,6 +285,14 @@
     font-family: var(--font-mono); font-weight: 700; color: var(--cobalt); margin-right: 4px;
   }
 
+  .a2-evidence {flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:clamp(9px,1.8vh,20px); justify-content:safe center; cursor:default}
+  .a2-evidence-grid {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(8px,1.3vw,20px)}
+  .a2-evidence-grid .card {padding:clamp(10px,2.2vh,25px) clamp(10px,1.6vw,24px)}
+  .a2-evidence .metric {display:block; margin:.23em 0; font-size:clamp(24px,min(3.4vw,6.8vh),54px); line-height:1.1; font-weight:850}
+  .a2-evidence .metric small {font-size:.4em; white-space:nowrap}
+  .a2-evidence p {font-size:clamp(13px,1.2vw,19px); line-height:1.4; color:var(--slate)}
+  @media(max-width:680px) {.a2-evidence-grid {grid-template-columns:1fr}}
+
   @media print {
     @page { size: landscape; margin: 0; }
     body, #stage { overflow: visible; height: auto; background: #fff !important; }
@@ -294,7 +302,7 @@
 </style>
 </head>
 <body>
-<div id="progress" style="width:12.5%;"></div>
+<div id="progress" style="width:11.11%;"></div>
 <div id="stage">
   <canvas id="bg-fx"></canvas>
 
@@ -308,7 +316,7 @@
         <h1 class="main-t stagger d2">数字孪生与 SDN 驱动的<br/>数据中心东西向网络安全<br/>及弹性运维系统</h1>
         <p class="stagger d3" style="font-size:clamp(20px,1.75vw,26px); color:var(--slate); line-height:1.55; font-weight:600;">
           面向高密机房的 <span style="color:var(--cobalt); font-weight:800;">10 Hz 网-热-空三域耦合</span> 数字孪生闭环平台<br/>
-          <span style="font-size:clamp(16px,1.3vw,20px); color:var(--muted);">Three.js PBR 物理孪生 · 8 级 OpenFlow 1.3 · 0.89 ms 物理前瞻 · iPad 冷通道闭环</span>
+          <span style="font-size:clamp(16px,1.3vw,20px); color:var(--muted);">Three.js PBR 物理孪生 · 8 级 OpenFlow 1.3 · 30 秒物理前瞻 · iPad 冷通道闭环</span>
         </p>
         <div class="stagger d4" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; margin-top:6px;">
           <div class="card card-teal" style="padding:18px 20px;">
@@ -317,11 +325,11 @@
           </div>
           <div class="card" style="padding:18px 20px;">
             <div class="count-up" data-target="-21.9" data-suffix="%" data-dec="1" style="font-size:clamp(32px,3.0vw,46px); font-weight:800; color:var(--cobalt);">-21.9%</div>
-            <div style="font-size:16px; font-weight:700; color:var(--slate);">A2 功耗降 · PUE 1.281</div>
+            <div style="font-size:16px; font-weight:700; color:var(--slate);">历史模型：A2 功耗降 · PUE 1.281</div>
           </div>
           <div class="card" style="padding:18px 20px;">
             <div class="count-up" data-target="24.4" data-suffix=" ms" data-dec="1" style="font-size:clamp(32px,3.0vw,46px); font-weight:800; color:#1d4ed8;">24.4 ms</div>
-            <div style="font-size:16px; font-weight:700; color:var(--slate);">OVS 流表快切下发</div>
+            <div style="font-size:16px; font-weight:700; color:var(--slate);">历史 OVS 规则下发</div>
           </div>
         </div>
       </div>
@@ -333,233 +341,155 @@
         </div>
         <div class="shot-box" style="flex:1;" onclick="zoomImg('assets/crop_01_room.png', event)">
           <img src="assets/crop_01_room.png" alt="PBR 3D Room" />
-          <div class="shot-cap">2 Spine + 4 Leaf + 8 Host + Rack-B3 清洗柜 + 双 CRAC（点击放大）</div>
+          <div class="shot-cap">2 Spine + 4 Leaf + 8 Host + Rack-B3 清洗柜 + 双 CRAC</div>
         </div>
       </div>
     </div>
   </section>
 
   <!-- P2: Waterline Dive + Blue Selection Box + DCN Gap Table -->
-  <section class="slide" data-idx="1" data-label="P2 · 问题与代差">
+  <section class="slide" data-idx="1" data-label="P2 · 行业痛点">
     <div class="s-head">
       <div>
-        <div class="eyebrow">PROBLEM DEFINITION · 评分锚点：问题定义 5%</div>
-        <h2 class="page-t" id="p2-title">水面之上：现行 SDN 网管一片绿，判定<span style="color:#15803d;">「已缓解」</span></h2>
-      </div>
-      <div style="display:flex; gap:10px; align-items:center;">
-        <button class="btn-pill active" id="p2-btn-above" onclick="setP2Dive(false, event)">水面之上（网管视角）</button>
-        <button class="btn-pill" id="p2-btn-dive" onclick="setP2Dive(true, event)">潜入水下（热力真相）</button>
-        <span class="page-tag">P2 · 大厂 DCN 对标</span>
+        <h2 class="page-t" id="p2-title">行业痛点：现行 SDN 网管一片绿，判定<span style="color:#15803d;">「已缓解」</span></h2>
       </div>
     </div>
 
     <div id="p2-stage">
       <!-- Layer 1: Above Water (Current Commercial SDN NOC View) -->
       <div id="p2-above" class="p2-layer">
-        <div style="flex:1.3; display:flex; flex-direction:column; justify-content:center; background:rgba(240,253,244,0.92); border:1.5px solid #86efac; border-radius:16px; padding:26px 30px; box-shadow:0 10px 30px rgba(21,128,61,0.06);">
+        <div style="flex:1.25; display:flex; flex-direction:column; justify-content:center; background:rgba(240,253,244,0.92); border:1.5px solid #86efac; border-radius:16px; padding:26px 32px; box-shadow:0 10px 30px rgba(21,128,61,0.06);">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-            <span style="font-size:22px; font-weight:800; color:#15803d;">现行主流 SDN 网管控制台（9G DDoS + Meter 限流后）</span>
-            <span class="badge b-teal" style="font-size:15px; padding:6px 16px;">网管判定：业务已缓解 ✓</span>
+            <span style="font-size:clamp(24px,2.0vw,30px); font-weight:800; color:#15803d;">现行主流 SDN 网管控制台</span>
+            <span class="badge b-teal" style="font-size:17px; padding:7px 18px;">网管判定：业务已缓解 ✓</span>
           </div>
           <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:18px; text-align:center;">
-            <div style="background:#fff; border:1px solid #dcfce7; border-radius:14px; padding:24px 18px;">
-              <div class="mono" style="font-size:clamp(40px,3.8vw,56px); font-weight:900; color:#15803d;">1.32% ✓</div>
-              <div style="font-size:18.5px; font-weight:800; color:var(--ink); margin-top:6px;">9G Meter 业务丢包</div>
-              <div style="font-size:15px; color:var(--slate); margin-top:4px;">&lt; 2% SLA 达标 · 控制器停止升级</div>
+            <div style="background:#fff; border:1px solid #dcfce7; border-radius:14px; padding:26px 18px;">
+              <div class="mono" style="font-size:clamp(48px,4.6vw,68px); font-weight:900; color:#15803d;">1.32% ✓</div>
+              <div style="font-size:clamp(21px,1.7vw,26px); font-weight:800; color:var(--ink); margin-top:8px;">9G Meter 模型丢包</div>
+              <div style="font-size:clamp(16px,1.3vw,20px); color:var(--slate); margin-top:6px; font-weight:600;">示例：只看网络指标会判定缓解</div>
             </div>
-            <div style="background:#fff; border:1px solid #dcfce7; border-radius:14px; padding:24px 18px;">
-              <div class="mono" style="font-size:clamp(40px,3.8vw,56px); font-weight:900; color:#15803d;">2.1 ms ✓</div>
-              <div style="font-size:18.5px; font-weight:800; color:var(--ink); margin-top:6px;">跨机柜 RTT 时延</div>
-              <div style="font-size:15px; color:var(--slate); margin-top:4px;">转发平面平稳 · 逻辑链路无抖动</div>
+            <div style="background:#fff; border:1px solid #dcfce7; border-radius:14px; padding:26px 18px;">
+              <div class="mono" style="font-size:clamp(48px,4.6vw,68px); font-weight:900; color:#15803d;">2.1 ms ✓</div>
+              <div style="font-size:clamp(21px,1.7vw,26px); font-weight:800; color:var(--ink); margin-top:8px;">跨机柜 RTT 时延</div>
+              <div style="font-size:clamp(16px,1.3vw,20px); color:var(--slate); margin-top:6px; font-weight:600;">转发平面平稳 · 逻辑链路无抖动</div>
             </div>
-            <div style="background:#fff; border:1px solid #dcfce7; border-radius:14px; padding:24px 18px;">
-              <div class="mono" style="font-size:clamp(40px,3.8vw,56px); font-weight:900; color:#15803d;">UP ✓</div>
-              <div style="font-size:18.5px; font-weight:800; color:var(--ink); margin-top:6px;">Spine-Leaf 链路在线</div>
-              <div style="font-size:15px; color:var(--slate); margin-top:4px;">2 Spine + 4 Leaf 端口状态全绿</div>
+            <div style="background:#fff; border:1px solid #dcfce7; border-radius:14px; padding:26px 18px;">
+              <div class="mono" style="font-size:clamp(48px,4.6vw,68px); font-weight:900; color:#15803d;">UP ✓</div>
+              <div style="font-size:clamp(21px,1.7vw,26px); font-weight:800; color:var(--ink); margin-top:8px;">Spine-Leaf 链路在线</div>
+              <div style="font-size:clamp(16px,1.3vw,20px); color:var(--slate); margin-top:6px; font-weight:600;">2 Spine + 4 Leaf 端口状态全绿</div>
             </div>
           </div>
         </div>
 
-        <div style="flex:0.9; display:grid; grid-template-columns:repeat(3, 1fr); gap:18px; align-items:stretch;">
-          <div class="card" style="padding:18px 22px; border-top:4px solid #22c55e; display:flex; flex-direction:column; justify-content:center;">
-            <div style="font-size:21px; font-weight:800; color:var(--ink);">网络侧停手</div>
-            <p style="font-size:17px; color:var(--slate); margin-top:6px; line-height:1.5;">仅看接口丢包与吞吐，未接入机柜实时热裕量。</p>
-            <div class="cite-line">文献依据：Zhang, W. 等, <i>IEEE COMST</i> 2016 (ICT-制冷长期分域优化)；RFC 8955 / 3882 (传统 DDoS 仅基于流量特征处置)</div>
+        <div style="flex:1.05; display:grid; grid-template-columns:repeat(3, 1fr); gap:20px; align-items:stretch;">
+          <div class="card" style="padding:22px 26px; border-top:4px solid #22c55e; display:flex; flex-direction:column; justify-content:center;">
+            <div style="font-size:clamp(24px,2.1vw,32px); font-weight:800; color:var(--ink);">网络侧停手</div>
+            <p style="font-size:clamp(19px,1.6vw,24px); color:var(--slate); margin-top:10px; line-height:1.48; font-weight:600;">仅看接口丢包与吞吐，未接入机柜实时热裕量。</p>
+            <div class="cite-line" style="font-size:13.5px; margin-top:12px;">Zhang, W. et al., <i>IEEE COMST</i> (2016); IETF RFC 8955 / 3882</div>
           </div>
-          <div class="card" style="padding:18px 22px; border-top:4px solid #0ea5e9; display:flex; flex-direction:column; justify-content:center;">
-            <div style="font-size:21px; font-weight:800; color:var(--ink);">运维侧查表</div>
-            <p style="font-size:17px; color:var(--slate); margin-top:6px; line-height:1.5;">逻辑 VRF/IP 与 42U 物理端口靠 CMDB 人工对照。</p>
-            <div class="cite-line">调研依据：Uptime Institute 近年全球数据中心调研 (DCIM 多停留在监控告警，与网络转发长期两张皮)</div>
+          <div class="card" style="padding:22px 26px; border-top:4px solid #0ea5e9; display:flex; flex-direction:column; justify-content:center;">
+            <div style="font-size:clamp(24px,2.1vw,32px); font-weight:800; color:var(--ink);">运维侧查表</div>
+            <p style="font-size:clamp(19px,1.6vw,24px); color:var(--slate); margin-top:10px; line-height:1.48; font-weight:600;">逻辑 VRF/IP 与 42U 物理端口靠 CMDB 人工对照。</p>
+            <div class="cite-line" style="font-size:13.5px; margin-top:12px;">Uptime Institute, <i>Global Data Center Survey</i></div>
           </div>
-          <div class="card" style="padding:18px 22px; border-top:4px solid #8b5cf6; display:flex; flex-direction:column; justify-content:center;">
-            <div style="font-size:21px; font-weight:800; color:var(--ink);">迁移侧盲跳</div>
-            <p style="font-size:17px; color:var(--slate); margin-top:6px; line-height:1.5;">清洗中心仅看流量特征，不感知清洗柜散热降额。</p>
-            <div class="cite-line">文献依据：<i>Poseidon</i>, NDSS 2020 (清洗调度仅按流量规则，未将目标清洗柜散热余量纳入决策)</div>
+          <div class="card" style="padding:22px 26px; border-top:4px solid #8b5cf6; display:flex; flex-direction:column; justify-content:center;">
+            <div style="font-size:clamp(24px,2.1vw,32px); font-weight:800; color:var(--ink);">迁移侧盲跳</div>
+            <p style="font-size:clamp(19px,1.6vw,24px); color:var(--slate); margin-top:10px; line-height:1.48; font-weight:600;">清洗中心仅看流量特征，不感知清洗柜散热降额。</p>
+            <div class="cite-line" style="font-size:13.5px; margin-top:12px;">Zhang, M. et al., “Poseidon,” <i>NDSS</i> (2020)</div>
           </div>
-        </div>
-
-        <div style="padding:18px 24px; border-radius:14px; border:1.5px dashed rgba(220,38,38,0.45); background:linear-gradient(90deg, rgba(254,242,242,0.92), rgba(224,242,254,0.90)); display:flex; justify-content:space-between; align-items:center; gap:16px;">
-          <div style="display:flex; align-items:center; gap:12px;">
-            <span class="badge b-red">水面之下暗流涌动</span>
-            <span style="font-size:17.5px; font-weight:700; color:#7f1d1d;">网络指标全绿的背后，物理机柜正在逼近过温红线</span>
-          </div>
-          <button class="btn-pill p2-dive-cta" style="padding:11px 24px; font-size:16.5px;" onclick="setP2Dive(true, event)">↓ 潜入水下，揭开热力真相</button>
         </div>
       </div>
 
       <!-- Layer 2: Below Water (Hidden Thermal Reef & 3 Industry Pain Points) -->
       <div id="p2-below" class="p2-layer">
         <div style="display:flex; flex-direction:column; gap:14px;">
-          <div id="p2-reef" class="card ppt-select p2-dive-card p2-dc1" style="padding:18px 22px; background:rgba(255,255,255,0.96); flex:1; display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+          <div id="p2-reef" class="card ppt-select p2-dive-card p2-dc1" style="padding:20px 24px; background:rgba(255,255,255,0.96); flex:1; display:flex; flex-direction:column; justify-content:space-between; gap:12px;">
             <span class="h tl"></span><span class="h tc"></span><span class="h tr"></span>
             <span class="h ml"></span><span class="h mr"></span>
             <span class="h bl"></span><span class="h bc"></span><span class="h br"></span>
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="font-size:22px; font-weight:800; color:var(--crimson);">物理热暗礁实测</span>
-              <span class="badge b-red">持续越限风险</span>
+              <span style="font-size:clamp(24px,2.0vw,30px); font-weight:800; color:var(--crimson);">历史模型：被忽略的热风险</span>
+              <span class="badge b-red" style="font-size:16px;">持续越限风险</span>
             </div>
             <div style="display:flex; flex-direction:column; gap:12px; flex:1;">
-              <div style="flex:1; display:flex; flex-direction:column; justify-content:center; background:#fef2f2; border:1px solid #fecaca; border-radius:12px; padding:15px 18px;">
+              <div style="flex:1; display:flex; flex-direction:column; justify-content:center; background:#fef2f2; border:1px solid #fecaca; border-radius:12px; padding:16px 20px;">
                 <div style="display:flex; justify-content:space-between; align-items:baseline;">
-                  <span class="mono" style="font-size:clamp(34px,3.2vw,48px); font-weight:900; color:var(--crimson);">34.39°C</span>
-                  <span class="badge b-red">纯 Meter 越线 54.2 s</span>
+                  <span class="mono" style="font-size:clamp(44px,4.2vw,62px); font-weight:900; color:var(--crimson);">34.39°C</span>
+                  <span class="badge b-red" style="font-size:15.5px;">纯 Meter 越线 54.2 s</span>
                 </div>
-                <p style="font-size:16px; color:#7f1d1d; margin-top:6px; line-height:1.48;">
+                <p style="font-size:clamp(18px,1.48vw,22px); color:#7f1d1d; margin-top:8px; line-height:1.45; font-weight:600;">
                   残余高包频洪泛压满 Rack-A2 主机 NIC/CPU，纯网络指标完全失明。
                 </p>
               </div>
-              <div style="flex:1; display:flex; flex-direction:column; justify-content:center; background:#fff7ed; border:1px solid #fed7aa; border-radius:12px; padding:15px 18px;">
+              <div style="flex:1; display:flex; flex-direction:column; justify-content:center; background:#fff7ed; border:1px solid #fed7aa; border-radius:12px; padding:16px 20px;">
                 <div style="display:flex; justify-content:space-between; align-items:baseline;">
-                  <span class="mono" style="font-size:clamp(34px,3.2vw,48px); font-weight:900; color:var(--amber);">35.61°C</span>
-                  <span class="badge b-amber">A2↔B3 热乒乓 54.3 s</span>
+                  <span class="mono" style="font-size:clamp(44px,4.2vw,62px); font-weight:900; color:var(--amber);">35.61°C</span>
+                  <span class="badge b-amber" style="font-size:15.5px;">旧模型对照 · 非本轮结果</span>
                 </div>
-                <p style="font-size:16px; color:#7c2d12; margin-top:6px; line-height:1.48;">
+                <p style="font-size:clamp(18px,1.48vw,22px); color:#7c2d12; margin-top:8px; line-height:1.45; font-weight:600;">
                   B3 散热降额 -25% 时盲目牵引，把热量甩给清洗柜引发双柜来回振荡。
                 </p>
               </div>
             </div>
-            <div style="font-size:12px; color:var(--muted); font-weight:500; line-height:1.35;">
-              物理与能耗基准：ASHRAE TC 9.9 显热方程 · Dell R760 SPECpower · Cisco Nexus 93180 · Moore 等, <i>USENIX ATC'05</i>
+            <div style="font-size:13px; color:var(--muted); font-weight:500; line-height:1.35;">
+              ASHRAE TC 9.9 · Dell R760 SPECpower · Cisco Nexus 93180 · Moore et al., <i>USENIX ATC</i> (2005)
             </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:6px; border-top:1px dashed #fecaca;">
-              <span class="mono" style="font-size:14.5px; font-weight:700; color:#b91c1c;">ASHRAE TC9.9 预警红线：33.8°C</span>
-              <button class="btn-pill" style="padding:7px 16px; font-size:15px;" onclick="setP2Dive(false, event)">↑ 返回水面之上</button>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px dashed #fecaca;">
+              <span class="mono" style="font-size:16px; font-weight:700; color:#b91c1c;">ASHRAE TC9.9 预警红线：33.8°C</span>
             </div>
           </div>
         </div>
 
-        <div style="display:flex; flex-direction:column; gap:11px; justify-content:space-between;">
-          <div class="card p2-dive-card p2-dc1" style="padding:14px 20px; border-left:5px solid var(--crimson); flex:1; display:flex; flex-direction:column; justify-content:center;">
+        <div style="display:flex; flex-direction:column; gap:12px; justify-content:space-between;">
+          <div class="card p2-dive-card p2-dc1" style="padding:16px 22px; border-left:5px solid var(--crimson); flex:1; display:flex; flex-direction:column; justify-content:center;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="font-size:21px; font-weight:800;">1. 网-热分域割裂（热暗礁）</span>
+              <span style="font-size:clamp(23px,1.95vw,29px); font-weight:800;">1. 网-热分域割裂</span>
               <span class="badge b-red">NDSS'18 · SIGMETRICS'17</span>
             </div>
-            <p style="font-size:16.5px; color:var(--slate); line-height:1.48; margin-top:6px;">
+            <p style="font-size:clamp(18px,1.48vw,22px); color:var(--slate); line-height:1.46; margin-top:6px; font-weight:600;">
               SDN 只管端口丢包，DCIM 只管抄表告警。9G 洪泛限速后残余包频压满 NIC/CPU，仍把 Rack-A2 推过 ASHRAE 热红线。
             </p>
-            <div class="cite-line">论文考据：Gao 等, <i>SIGMETRICS'17</i> (<span class="mono">DOI:10.1145/3078505.3078545</span>) &amp; <i>NDSS'18</i> (<span class="mono">DOI:10.14722/ndss.2018.23165</span>)；Xu 等, <i>NDSS'14</i>；Islam, Ren &amp; Wierman, <i>ACM CCS'17/18</i>；Palmieri 等, <i>J. Supercomputing'15</i></div>
+            <div class="cite-line" style="font-size:13px;">Gao et al., <i>SIGMETRICS</i> (2017) &amp; <i>NDSS</i> (2018); Xu et al., <i>NDSS</i> (2014); Islam, Ren &amp; Wierman, <i>ACM CCS</i> (2017/2018); Palmieri et al., <i>J. Supercomputing</i> (2015)</div>
           </div>
 
-          <div class="card p2-dive-card p2-dc2" style="padding:14px 20px; border-left:5px solid var(--amber); flex:1; display:flex; flex-direction:column; justify-content:center;">
+          <div class="card p2-dive-card p2-dc2" style="padding:16px 22px; border-left:5px solid var(--amber); flex:1; display:flex; flex-direction:column; justify-content:center;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="font-size:21px; font-weight:800;">2. 事后救火与热乒乓盲区</span>
+              <span style="font-size:clamp(23px,1.95vw,29px); font-weight:800;">2. 事后救火与热乒乓盲区</span>
               <span class="badge b-amber">缺反事实推演</span>
             </div>
-            <p style="font-size:16.5px; color:var(--slate); line-height:1.48; margin-top:6px;">
-              被动温度计只能事后亡羊补牢；清洗柜散热降额 -25% 时盲目牵引，必触发 <b>A2 ↔ B3</b> 来回过温振荡（<b>54.3 s</b>）。
+            <p style="font-size:clamp(18px,1.48vw,22px); color:var(--slate); line-height:1.46; margin-top:6px; font-weight:600;">
+              被动联锁看到温度越线才动作；散热不足时把负载转给 B3，可能只是把热风险换了个位置。
             </p>
-            <div class="cite-line">论文考据：Zhang, W. 等, <i>IEEE COMST'16</i> (18(3):1596–1616)；Ilager &amp; Buyya, <span class="mono">arXiv:2107.02342</span> (2021)；Uptime Institute 全球宕机分析</div>
+            <div class="cite-line" style="font-size:13px;">Zhang, W. et al., <i>IEEE COMST</i> (2016); Ilager &amp; Buyya, <span class="mono">arXiv:2107.02342</span> (2021); Uptime Institute, <i>Annual Outage Analysis</i></div>
           </div>
 
-          <div class="card p2-dive-card p2-dc3" style="padding:14px 20px; border-left:5px solid var(--violet); flex:1; display:flex; flex-direction:column; justify-content:center;">
+          <div class="card p2-dive-card p2-dc3" style="padding:16px 22px; border-left:5px solid var(--violet); flex:1; display:flex; flex-direction:column; justify-content:center;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="font-size:21px; font-weight:800;">3. 工具链分叉与 42U 断层</span>
-              <span class="badge b-vio">Forward / 6SigmaDCX 互不跨界</span>
+              <span style="font-size:clamp(23px,1.95vw,29px); font-weight:800;">3. 工具链分叉与 42U 断层</span>
+              <span class="badge b-vio">Forward / 6SigmaDCX</span>
             </div>
-            <p style="font-size:16.5px; color:var(--slate); line-height:1.48; margin-top:6px;">
+            <p style="font-size:clamp(18px,1.48vw,22px); color:var(--slate); line-height:1.46; margin-top:6px; font-weight:600;">
               网络数字孪生不解热方程，热场仿真不下发 OpenFlow；逻辑 IP 与 42U 物理端口靠 CMDB 人工对照易误拔。
             </p>
-            <div class="cite-line">论文考据：网络孪生 Forward Networks / IRTF NMRG NDT / Batfish (<i>NSDI'15</i>) / Minesweeper (<i>SIGCOMM'17</i>) vs 热场仿真 Cadence Reality DC (<i>6SigmaDCX</i>) / Yuan 等 (<i>Applied Sciences'25</i>)</div>
+            <div class="cite-line" style="font-size:13px;">Forward Networks · IRTF NMRG NDT · Batfish (<i>NSDI</i> 2015) · Minesweeper (<i>SIGCOMM</i> 2017) · Cadence Reality DC · Yuan et al., <i>Applied Sciences</i> (2025)</div>
           </div>
 
-          <div class="card-teal card p2-dive-card p2-dc4" style="padding:14px 18px; font-size:15.5px; color:#0f2942; font-weight:600; display:flex; justify-content:space-between; align-items:center;">
+          <div class="card-teal card p2-dive-card p2-dc4" style="padding:14px 20px; font-size:17px; color:#0f2942; font-weight:600; display:flex; justify-content:space-between; align-items:center;">
             <span><b>诚实口径：</b>商用 SDN 可编程二次开发，差距在现行架构<b>未内置</b>跨域热前瞻闭环。</span>
-            <button class="btn-pill" style="padding:6px 14px; font-size:14px;" onclick="event.stopPropagation(); show(10)">文献与边界见 A3 →</button>
+            <button class="btn-pill" style="padding:7px 16px; font-size:15px;" onclick="event.stopPropagation(); show(11)">文献与边界见 A3 →</button>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- P3: Unified Architecture + Live Fiber Streams -->
-  <section class="slide" data-idx="2" data-label="P3 · 总体架构">
+  <!-- P3: First-Principles Math + Spring-Morphed Archery Lookahead Rays -->
+  <section class="slide" data-idx="2" data-label="P3 · 项目原理与前瞻">
     <div class="s-head">
       <div>
-        <div class="eyebrow">ARCHITECTURE &amp; STACK · 评分锚点：契合度 10% + 专业性</div>
-        <h2 class="page-t">网-热-空三域耦合架构：单协议同源 + 双引擎一键热切换</h2>
+        <h2 class="page-t">项目原理与前瞻：网热耦合模型比较三种处置策略</h2>
       </div>
-      <span class="page-tag">P3 · 2 Spine + 4 Leaf + 8 Host + B3/B4</span>
-    </div>
-
-    <div style="display:flex; flex-direction:column; gap:16px; flex:1; justify-content:space-between;">
-      <div class="card stagger d1" style="flex:1; padding:20px 26px; display:flex; justify-content:space-between; align-items:center; gap:20px;">
-        <div>
-          <span class="badge b-blue" style="margin-bottom:8px;">1. 双端协同交互层（React + Three.js PBR + ECharts）</span>
-          <div style="font-size:clamp(22px,1.9vw,28px); font-weight:800;">PC 3D 数字孪生大屏 (<span class="mono">/twin</span>) &nbsp;↔&nbsp; 离线扫码 iPad 现场端 (<span class="mono">/pad</span>)</div>
-        </div>
-        <div style="text-align:right; font-size:16.5px; color:var(--slate); font-weight:600; line-height:1.55;">
-          本地打包 <b>0 外网请求</b> · 扫码自动关窗<br/><span class="mono">ui_sync</span> 互斥锁定
-        </div>
-      </div>
-
-      <div class="card card-teal stagger d2" style="flex:1; padding:20px 26px; display:flex; justify-content:space-between; align-items:center; gap:20px;">
-        <div>
-          <span class="badge b-teal" style="margin-bottom:8px;">2. 实时计算网关内核（FastAPI + WebSocket · dcn-twin/1.0 · 10 Hz）</span>
-          <div style="font-size:clamp(22px,1.9vw,28px); font-weight:800;">网络快环 (0.4s Meter / 24.4ms 快切) &nbsp;+&nbsp; 热力慢环 (0.89ms 前瞻 · 自校准 · 硬联锁)</div>
-        </div>
-        <div style="text-align:right; font-size:16.5px; color:#0f766e; font-weight:700; line-height:1.55;">
-          前端大屏与 <span class="mono">run_ablation.py</span><br/>复用同一套 SimEngine 代码
-        </div>
-      </div>
-
-      <div class="stagger d3" style="flex:1.15; display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:stretch;">
-        <div id="p3-sim" class="card btn-pill active" style="border-radius:16px; padding:20px 24px; text-align:left; background:rgba(255,255,255,0.94); color:var(--ink); border:2px solid var(--cobalt); display:flex; flex-direction:column; justify-content:center;" onclick="selectEng('sim', event)">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:22px; font-weight:800;">3A. Python 白盒仿真引擎（默认/兜底）</span>
-            <span class="badge b-blue">点击切换光流 · 10 Hz</span>
-          </div>
-          <p style="font-size:17px; color:var(--slate); margin-top:10px; font-weight:500; line-height:1.55; white-space:normal;">
-            全公式透明可解释（显热方程 + Moore'05 COP + 完整 8 级 OpenFlow 1.3 栈），现场无 VM 时 100% 稳定兜底。
-          </p>
-        </div>
-        <div id="p3-vm" class="card btn-pill" style="border-radius:16px; padding:20px 24px; text-align:left; background:rgba(255,255,255,0.94); color:var(--ink); border:2px solid var(--border); display:flex; flex-direction:column; justify-content:center;" onclick="selectEng('vm', event)">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:22px; font-weight:800;">3B. Ubuntu VM 真机引擎（NetworkEngine 热切换）</span>
-            <span class="badge b-teal">OVS 3.3.9 + Mininet</span>
-          </div>
-          <p style="font-size:17px; color:var(--slate); margin-top:10px; font-weight:500; line-height:1.55; white-space:normal;">
-            真实 Linux Namespaces + <span class="mono">ovs-ofctl -O OpenFlow13</span>；<span class="mono">mnexec -a</span> 解决并发锁死、<span class="mono">policy_epoch</span> 无损复位。
-          </p>
-        </div>
-      </div>
-
-      <div class="card stagger d4" style="padding:14px 22px; background:rgba(248,250,252,0.92); font-size:15.5px; color:var(--slate); display:grid; grid-template-columns:1fr 1fr; gap:8px 24px;">
-        <span><b>① 求解选型：</b>物理白盒 (0.89ms) vs CFD(分钟级)/黑盒(缺样本)</span>
-        <span><b>② 控制选型：</b>主动 8 级 OF1.3 vs Ryu 反应式/ASIC 绑定</span>
-        <span><b>③ 交互选型：</b>Web+扫码 iPad vs 重型 Unity/UE</span>
-        <span><b>④ 拓扑选型：</b>8 柜最小完备对照（2 Spine / 2 Host/柜 / B3）</span>
-      </div>
-    </div>
-  </section>
-
-  <!-- P4: First-Principles Math + Spring-Morphed Archery Lookahead Rays -->
-  <section class="slide" data-idx="3" data-label="P4 · 原理与前瞻">
-    <div class="s-head">
-      <div>
-        <div class="eyebrow">ENGINEERING RIGOR · 评分锚点：工程知识体系专业性 20%（最高单项）</div>
-        <h2 class="page-t">第一性原理网-热耦合模型 + 0.89 ms 三策略前瞻闭环</h2>
-      </div>
-      <span class="page-tag">P4 · 学术公式 + 60fps 弹性前瞻射线</span>
     </div>
 
     <div style="display:grid; grid-template-columns:1.02fr 1.08fr; gap:22px; flex:1; min-height:0;">
@@ -575,7 +505,6 @@
           </div>
           <div class="ref-foot"><span class="ref-id">[1]</span>ASHRAE TC 9.9, “Thermal Guidelines for Data Processing Environments,” 5th ed., <i>ASHRAE</i>, 2021 (ρ=1.18 kg/m³, c<sub>p</sub>=1.005 kJ/(kg·K), V̇=0.124 m³/s).</div>
         </div>
-
         <div class="card stagger d2" style="flex:1; display:flex; flex-direction:column; justify-content:center; padding:11px 16px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
             <span style="font-size:17.5px; font-weight:800; color:var(--teal);">2. 公开硬件功耗基准与能量守恒转移</span>
@@ -590,10 +519,9 @@
             <div><span class="ref-id">[3]</span>M. Zhang et al., “Poseidon: Mitigating Volumetric DDoS Attacks with Programmable Switches,” in <i>Proc. NDSS</i>, 2020, Table I (600 W / 48 Gbps 换算 12.5 W/Gbps).</div>
           </div>
         </div>
-
         <div class="card stagger d3" style="flex:1; display:flex; flex-direction:column; justify-content:center; padding:11px 16px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-            <span style="font-size:17.5px; font-weight:800; color:#1d4ed8;">3. Moore et al. (ATC 2005) CRAC COP 与 PUE</span>
+            <span style="font-size:17.5px; font-weight:800; color:#1d4ed8;">3. Moore et al. CRAC COP 与 PUE</span>
             <span class="badge b-blue">HP Labs UDC</span>
           </div>
           <div class="math-box">
@@ -602,15 +530,14 @@
           </div>
           <div class="ref-foot"><span class="ref-id">[4]</span>J. Moore, J. Chase, P. Ranganathan, and R. Sharma, “Making Scheduling ‘Cool’: Temperature-Aware Workload Placement in Data Centers,” in <i>Proc. USENIX ATC</i>, 2005, pp. 61–75 (HP Labs UDC).</div>
         </div>
-
         <div class="card card-teal stagger d4" style="padding:10px 16px; font-size:14.5px; line-height:1.5; color:#0f2942; font-weight:600;">
-          <b>快慢双闭环：</b>快环每 <b>0.4 s</b> 收敛 Meter 至 1.52G 止血；慢环 <b>0.89 ms</b> 并行推演 30s 三策略（含收敛动态与在线 <span class="katex-inline"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover accent="true"><mi>G</mi><mo>^</mo></mover><mtext>th</mtext></msub></mrow><annotation encoding="application/x-tex">\hat{G}_{\text{th}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0968em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9468em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">G</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1667em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">th</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span> 自校准），并常驻不依赖预测的<b>实测硬联锁 (≥33.8°C)</b>。
+          <b>快慢双闭环：</b>VM 按限速前实测流量动态调节，公屏读回端口生效值；热模型对三种策略做 <b>30 秒</b>前瞻，结合在线 <span class="katex-inline"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover accent="true"><mi>G</mi><mo>^</mo></mover><mtext>th</mtext></msub></mrow><annotation encoding="application/x-tex">\hat{G}_{\text{th}}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0968em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9468em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">G</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1667em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">th</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span> 自校准，并常驻不依赖预测的 <b>≥33.8°C 实测硬联锁</b>。
         </div>
       </div>
 
       <div class="card stagger d2" style="padding:18px 22px; display:flex; flex-direction:column; gap:12px;">
         <div style="display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:20px; font-weight:800;">交互实验室：0.89 ms 偏转预测射线</span>
+          <span style="font-size:20px; font-weight:800;">历史模型实验：三种策略的温度走向</span>
           <span id="p4-badge" class="badge b-teal">9G 重载：0.0 s 零越限</span>
         </div>
 
@@ -619,75 +546,120 @@
         </div>
 
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn-pill" id="p4-3g" onclick="setP4('3g', event)">① 3G 轻载（省清洗）</button>
-          <button class="btn-pill active" id="p4-9g" onclick="setP4('9g', event)">② 9G 重载（零越限）</button>
-          <button class="btn-pill" id="p4-pp" onclick="setP4('pp', event)">③ B3 降额 -25%（防热乒乓）</button>
+          <button class="btn-pill" id="p4-3g" onclick="setP4('3g', event)">① 3G 轻载 · 省清洗</button>
+          <button class="btn-pill active" id="p4-9g" onclick="setP4('9g', event)">② 9G 重载 · 零越限</button>
+          <button class="btn-pill" id="p4-pp" onclick="setP4('pp', event)">③ B3 降额 -25% · 防热乒乓</button>
         </div>
         <div id="p4-note" style="font-size:16px; font-weight:700; color:var(--teal); background:#f0fdfa; padding:12px 16px; border-radius:10px; border:1px solid #99f6e4;">
-          结论：9G 下在 A2 仅 ~33.2°C 时抢先迁至 B3，峰值压至 33.20°C（功耗 -21.9%），B3 真实升温至 32.71°C。
+          结论：9G 下在 A2 仅 ~33.2°C 时抢先迁至 B3，峰值压至 33.20°C、功耗降 21.9%，模型中 B3 升温至 32.71°C。
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- P3: Unified Architecture + Live Fiber Streams -->
+  <section class="slide" data-idx="3" data-label="P4 · 系统架构">
+    <div class="s-head">
+      <div>
+        <h2 class="page-t">系统架构：网-热-空三域耦合与双引擎一键热切换</h2>
+      </div>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:16px; flex:1; justify-content:space-between;">
+      <div class="card stagger d1" style="flex:1; padding:20px 26px; display:flex; justify-content:space-between; align-items:center; gap:20px;">
+        <div>
+          <span class="badge b-blue" style="margin-bottom:8px;">1. 双端协同交互层 · React + Three.js PBR + ECharts</span>
+          <div style="font-size:clamp(22px,1.9vw,28px); font-weight:800;">PC 3D 数字孪生大屏 &nbsp;↔&nbsp; 离线扫码 iPad 现场端</div>
+        </div>
+        <div style="text-align:right; font-size:16.5px; color:var(--slate); font-weight:600; line-height:1.55;">
+          本地打包 <b>0 外网请求</b> · 扫码自动关窗<br/><span class="mono">ui_sync</span> 互斥锁定
+        </div>
+      </div>
+
+      <div class="card card-teal stagger d2" style="flex:1; padding:20px 26px; display:flex; justify-content:space-between; align-items:center; gap:20px;">
+        <div>
+          <span class="badge b-teal" style="margin-bottom:8px;">2. 实时计算网关内核 · FastAPI + WebSocket · dcn-twin/1.0 · 10 Hz</span>
+          <div style="font-size:clamp(22px,1.9vw,28px); font-weight:800;">VM 实测流量与限速读回 &nbsp;+&nbsp; 30 秒物理前瞻 · 自动选策略</div>
+        </div>
+        <div style="text-align:right; font-size:16.5px; color:#0f766e; font-weight:700; line-height:1.55;">
+          前端大屏与 <span class="mono">run_ablation.py</span><br/>复用同一套 SimEngine 代码
+        </div>
+      </div>
+
+      <div class="stagger d3" style="flex:1.15; display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:stretch;">
+        <div id="p3-sim" class="card btn-pill active" style="border-radius:16px; padding:20px 24px; text-align:left; background:rgba(255,255,255,0.94); color:var(--ink); border:2px solid var(--cobalt); display:flex; flex-direction:column; justify-content:center;" onclick="selectEng('sim', event)">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:22px; font-weight:800;">3A. Python 白盒仿真引擎</span>
+            <span class="badge b-blue">点击切换光流 · 10 Hz</span>
+          </div>
+          <p style="font-size:17px; color:var(--slate); margin-top:10px; font-weight:500; line-height:1.55; white-space:normal;">
+            显热方程 + Moore'05 COP + 完整 8 级 OpenFlow 1.3 栈，全公式透明可解释，现场无 VM 时可用模型兜底。
+          </p>
+        </div>
+        <div id="p3-vm" class="card btn-pill" style="border-radius:16px; padding:20px 24px; text-align:left; background:rgba(255,255,255,0.94); color:var(--ink); border:2px solid var(--border); display:flex; flex-direction:column; justify-content:center;" onclick="selectEng('vm', event)">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:22px; font-weight:800;">3B. Ubuntu VM 真机引擎</span>
+            <span class="badge b-teal">OVS 3.3.9 + Mininet</span>
+          </div>
+          <p style="font-size:17px; color:var(--slate); margin-top:10px; font-weight:500; line-height:1.55; white-space:normal;">
+            真实 Linux Namespaces + <span class="mono">ovs-ofctl -O OpenFlow13</span>；<span class="mono">mnexec -a</span> 解决并发锁死、<span class="mono">policy_epoch</span> 无损复位。
+          </p>
+        </div>
+      </div>
+
+      <div class="card stagger d4" style="padding:14px 22px; background:rgba(248,250,252,0.92); font-size:15.5px; color:var(--slate); display:grid; grid-template-columns:1fr 1fr; gap:8px 24px;">
+        <span><b>① 求解选型：</b>白盒热模型，温度与 PUE 不冒充实测</span>
+        <span><b>② 控制选型：</b>主动 8 级 OF1.3 vs Ryu 反应式/ASIC 绑定</span>
+        <span><b>③ 交互选型：</b>Web+扫码 iPad vs 重型 Unity/UE</span>
+        <span><b>④ 拓扑选型：</b>8 柜最小完备对照 · 2 Spine / 2 Host/柜 / B3</span>
       </div>
     </div>
   </section>
 
   <!-- P5: Real Screenshots (Click-to-Zoom Lightbox) & Live Demo -->
-  <section class="slide" data-idx="4" data-label="P5 · 实景与演示">
+  <section class="slide" data-idx="4" data-label="P5 · 双端实景展示">
     <div class="s-head">
       <div>
-        <div class="eyebrow">INTERACTION &amp; DEMO · 评分锚点：交互体验 30%</div>
-        <h2 class="page-t">去游戏化双端实景（点击可放大）+ 2 分 30 秒现场演示路径</h2>
+        <h2 class="page-t">主讲人走五场，评委只点「高峰」</h2>
       </div>
-      <span class="page-tag">P5 · 裁切高清实机视口</span>
-    </div>
-
-    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:18px; flex:1; min-height:0;">
-      <div class="card stagger d1" style="padding:16px; display:flex; flex-direction:column; gap:10px;">
-        <div style="font-size:19px; font-weight:800;">① GB 50174 冷热通道 + 30s 前瞻 HUD</div>
-        <div class="shot-box" style="flex:1;" onclick="zoomImg('assets/crop_01_room.png?v=2', event)">
-          <img src="assets/crop_01_room.png?v=2" alt="Room" />
-          <div class="shot-cap">A/B 排面对面封闭冷通道 · 30s 轨迹 HUD</div>
-        </div>
-        <div style="font-size:16px; color:var(--slate); font-weight:600; line-height:1.45;">面对面冷通道进风 + 背面排热，全景 ↔ 第一人称漫游</div>
-      </div>
-
-      <div class="card stagger d2" style="padding:16px; display:flex; flex-direction:column; gap:10px;">
-        <div style="font-size:19px; font-weight:800;">② 一键 A/B 对照（被动 ↔ 前瞻）</div>
-        <div class="shot-box" style="flex:1;" onclick="zoomImg('assets/crop_05_pingpong.png?v=2', event)">
-          <img src="assets/crop_05_pingpong.png?v=2" alt="Anti-PingPong" />
-          <div class="shot-cap">B3 -25% 下三条预测曲线同屏拉开</div>
-        </div>
-        <div style="font-size:16px; color:var(--slate); font-weight:600; line-height:1.45;">被动对照看 A2↔B3 热乒乓振荡；前瞻 ON 切 prio=320 秒压绿</div>
-      </div>
-
-      <div class="card stagger d3" style="padding:16px; display:flex; flex-direction:column; gap:10px;">
-        <div style="font-size:19px; font-weight:800;">③ iPad 移动控制台 (/pad)</div>
-        <div class="shot-box" style="flex:1; background:#0f172a;" onclick="zoomImg('assets/pad_04.png?v=2', event)">
-          <img src="assets/pad_04.png?v=2" alt="iPad" style="object-fit:contain;" />
-          <div class="shot-cap">内置 30s 前瞻曲线 · 8 柜热力矩阵</div>
-        </div>
-        <div style="font-size:16px; color:var(--slate); font-weight:600; line-height:1.45;">内置 6 键「6 分钟一键剧本」· 扫码直连大屏毫秒同步</div>
-      </div>
-    </div>
-
-    <div class="card stagger d4" style="padding:16px 22px; margin-top:14px; display:flex; justify-content:space-between; align-items:center; gap:16px;" onclick="event.stopPropagation()">
-      <div style="font-size:16.5px; color:var(--ink); font-weight:700; line-height:1.45;">
-        现场演示 4 步走：① 3G 轻载省清洗 100% → ② 9G 重载抢先零越限 → ③ 剧本⑤ 一键切换「被动温度计 ↔ 孪生前瞻」对比热乒乓 → ④ iPad 点微隔离
-      </div>
-      <div style="display:flex; gap:10px;">
+      <div style="display:flex; gap:10px;" onclick="event.stopPropagation()">
         <a class="launch-btn launch-primary" href="http://localhost:5173/twin" target="_blank">打开 3D 大屏 /twin →</a>
         <a class="launch-btn launch-secondary" href="http://localhost:5173/pad" target="_blank">打开 iPad /pad →</a>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1.45fr 1fr; gap:18px; flex:1; min-height:0;">
+      <div class="card stagger d1" style="padding:16px; display:flex; flex-direction:column; gap:10px;">
+        <div style="font-size:19px; font-weight:800;">① 公屏逐步演示 · 五场快照</div>
+        <div class="shot-box" style="flex:1; min-height:0;" onclick="zoomImg('assets/guided_scrub_example.jpg', event)">
+          <img src="assets/guided_scrub_example.jpg" alt="逐步演示界面示例：B3 清洗路径与快照读数" style="object-fit:contain;" />
+          <div class="shot-cap">发现 → 定位 → 研判 → 执行 → 验证</div>
+        </div>
+        <div style="font-size:clamp(14px,1.15vw,18px); color:var(--slate); font-weight:600;">先说采取了什么动作、付出了什么代价，再看业务结果。翻页不重跑实验。</div>
+      </div>
+      <div class="card stagger d2" style="padding:clamp(16px,1.9vw,30px); display:flex; flex-direction:column; justify-content:center; gap:clamp(10px,1.3vh,18px);">
+        <div style="font-size:clamp(19px,1.65vw,25px); font-weight:800;">② iPad 交给评委 · 只点一次</div>
+        <span class="badge b-blue" style="align-self:flex-start;">异常强度保持不变</span>
+        <div style="border:1px solid #334155; border-radius:14px; background:#0f172a; color:#e2e8f0; padding:clamp(12px,1.4vw,22px);">
+          <div style="font-size:clamp(15px,1.2vw,19px); font-weight:700; margin-bottom:10px;">正常业务需求</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; text-align:center; font-size:clamp(18px,1.55vw,24px); font-weight:800;">
+            <span style="border:1px solid #475569; border-radius:9px; padding:9px;">日常</span>
+            <span style="border:1px solid #38bdf8; border-radius:9px; padding:9px; background:#0c4a6e;">高峰</span>
+          </div>
+          <div style="color:#94a3b8; font-size:13px; margin-top:8px;">操作示意 · 实际操作请扫码打开 iPad 端</div>
+        </div>
+        <div style="font-size:clamp(15px,1.2vw,19px); color:var(--slate); font-weight:600;">看公屏的「业务发送 → 实收」与丢包率。策略自动决定，容量验证由主讲人操作。</div>
       </div>
     </div>
   </section>
 
   <!-- P6: Animated Overshoot Scale + 5-Arm Ablation & Anti-PingPong -->
-  <section class="slide" data-idx="5" data-label="P6 · 消融成效">
+  <section class="slide" data-idx="5" data-label="P6 · 方案对比">
     <div class="s-head">
       <div>
-        <div class="eyebrow">EMPIRICAL RESULTS I · 评分锚点：方案成效 10%</div>
-        <h2 class="page-t">60 秒五方案消融对比：唯一零越限、省清洗、防热乒乓</h2>
+        <h2 class="page-t">同一模型下，前瞻与被动的区别是何时动作</h2>
       </div>
-      <span class="page-tag">P6 · run_ablation.py 10 Hz 可复现</span>
+      <button class="btn-pill" onclick="event.stopPropagation(); show(12)">被动温度计怎么算？ →</button>
     </div>
 
     <div style="display:grid; grid-template-columns:0.86fr 1.24fr; gap:20px; flex:1; min-height:0;">
@@ -698,20 +670,20 @@
         </div>
         <div class="shot-box" style="flex:1;" onclick="zoomImg('assets/crop_02_thermal.png?v=2', event)">
           <img src="assets/crop_02_thermal.png?v=2" alt="Thermal" />
-          <div class="shot-cap">Rack-A2 热点告警 35.7°C（红线 33.8°C）</div>
+          <div class="shot-cap">Rack-A2 热点告警 35.7°C · 红线 33.8°C</div>
         </div>
         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; font-size:15px; font-weight:700;">
-          <div style="margin-bottom:8px; color:var(--ink); font-size:15.5px;">超温时长动态标尺（为什么“贴温度计”不行？）</div>
+          <div style="margin-bottom:8px; color:var(--ink); font-size:15.5px;">超温时长动态标尺</div>
           <div>
-            <div style="display:flex; justify-content:space-between; color:var(--crimson);"><span>无策略 / 纯 Meter (9G)</span><span>54.5 s / 54.2 s</span></div>
+            <div style="display:flex; justify-content:space-between; color:var(--crimson);"><span>无策略 / 纯 Meter · 9G</span><span>54.5 s / 54.2 s</span></div>
             <div class="bar-track"><div class="bar-fill" data-w="100%" style="background:var(--crimson);"></div></div>
           </div>
           <div style="margin-top:6px;">
-            <div style="display:flex; justify-content:space-between; color:var(--amber);"><span>静态/被动温度计 (B3 降额-25% 热乒乓)</span><span>35.61°C · 54.3 s</span></div>
+            <div style="display:flex; justify-content:space-between; color:var(--amber);"><span>常开清洗 · B3 降额 −25%</span><span>35.65°C · 54.4 s</span></div>
             <div class="bar-track"><div class="bar-fill" data-w="99%" style="background:var(--amber);"></div></div>
           </div>
           <div style="margin-top:6px;">
-            <div style="display:flex; justify-content:space-between; color:var(--teal);"><span>本系统孪生前瞻 ★（A2 功耗 -21.9%）</span><span>全工况 0.0 s</span></div>
+            <div style="display:flex; justify-content:space-between; color:var(--teal);"><span>孪生前瞻 · 本轮 9G 两种散热条件</span><span>两项均 0.0 s</span></div>
             <div class="bar-track"><div class="bar-fill" data-w="2%" style="background:var(--teal);"></div></div>
           </div>
         </div>
@@ -720,52 +692,49 @@
       <div style="display:flex; flex-direction:column; gap:12px; justify-content:space-between;">
         <div class="card stagger d2" style="flex:1.3; display:flex; flex-direction:column; justify-content:center; padding:14px 18px;">
           <table class="tbl tbl-compact">
-            </thead>
+            <thead><tr><th>策略</th><th>9G 稳态丢包</th><th>9G A2 峰值 / 越限</th><th>B3 降额双柜峰值 / 越限</th><th>3G 清洗占用</th></tr></thead>
             <tbody>
-              <tr><td>1. 无策略基线</td><td style="color:var(--crimson);">84.29%</td><td style="color:var(--crimson);">35.72°C / 54.5 s</td><td>35.72°C / 54.5 s</td><td>0.0%</td></tr>
-              <tr><td>2. 纯 Meter (1.52G)</td><td>1.32%</td><td style="color:var(--amber);">34.39°C / 54.2 s</td><td>34.39°C / 54.2 s</td><td>0.0%</td></tr>
-              <tr><td>3. 静态常开清洗</td><td>0.00%</td><td>33.20°C / 0.0 s</td><td style="color:var(--crimson);">35.61°C (B3) / 54.4 s</td><td style="color:var(--crimson);">99.3% 浪费</td></tr>
-              <tr><td>4. 公平被动温度计</td><td>0.00%</td><td style="color:var(--amber);">33.98°C / 0.2 s*</td><td style="color:var(--crimson);">35.61°C (热乒乓) / 54.3 s</td><td>0.0%</td></tr>
-              <tr class="best"><td>5. 孪生前瞻闭环 ★</td><td>0.00%</td><td>33.20°C / 0.0 s</td><td>33.43°C (协同) / 0.0 s</td><td>0.0% 按需</td></tr>
+              <tr><td>1. 无策略基线</td><td style="color:var(--crimson);">84.29%</td><td style="color:var(--crimson);">35.74°C / 54.5 s</td><td>35.74°C / 54.5 s</td><td>0.0%</td></tr>
+              <tr><td>2. 纯 Meter 1.52G</td><td>1.32%</td><td style="color:var(--amber);">34.41°C / 54.2 s</td><td>34.41°C / 54.2 s</td><td>0.0%</td></tr>
+              <tr><td>3. 静态常开清洗</td><td>0.00%</td><td>33.21°C / 0.0 s</td><td style="color:var(--crimson);">B3 35.65°C / 54.4 s</td><td style="color:var(--crimson);">99.3% 浪费</td></tr>
+              <tr><td>4. 公平被动温度计</td><td>0.00%</td><td style="color:var(--amber);">33.98°C / 0.2 s</td><td style="color:var(--crimson);">33.98°C / 0.4 s</td><td>0.0%</td></tr>
+              <tr class="best"><td>5. 孪生前瞻闭环 ★</td><td>0.00%</td><td>33.21°C / 0.0 s</td><td>协同 33.35°C / 0.0 s</td><td>0.0% 按需</td></tr>
             </tbody>
           </table>
           <div style="font-size:14px; color:var(--slate); margin-top:8px; line-height:1.45;">
-            *注：第 4 组采用无传感延迟的 10 Hz 理想温度计且热惯性压缩 100×（<b>0.2 s ≈ 真实机房 ~20 s</b>）；真正拉出代差的是 <b>B3 降额(-25%)</b>——被动温度计必引发 <b>54.3 s 热乒乓</b>，本系统双柜 <b>0.0 s 零越限</b>。
+            60 秒离线模型复测。被动组不使用前瞻、保留温度联锁；不把常开清洗的越限归给被动组。
           </div>
         </div>
 
         <div class="card card-warm stagger d3" style="flex:0.7; display:flex; flex-direction:column; justify-content:center; padding:14px 18px;">
           <div style="display:flex; justify-content:space-between; align-items:center; font-size:17px; font-weight:800; color:#9a3412;">
-            <span>节能与防热乒乓协同（9.0G）：</span>
-            <span class="badge b-teal">A2 功耗 -21.9% · PUE 1.311→1.281</span>
+            <span>3G：两种自动策略都不占用 B3</span>
           </div>
           <div style="font-size:15.5px; color:#7c2d12; margin-top:6px; font-weight:600; line-height:1.45;">
-            B3 降额 -25% 时，5s 辨识漂移并启用核心层 <b>prio=320</b> 削峰 → <b>A2 33.32°C / B3 32.84°C（0.0 s 越限，PUE 1.292，4.5% 可控降级）</b>。
-          </div>
+            前瞻的收益不是每场都更好，而是在这组重载模型里，能在越线前决定是否牵引。
+        </div>
         </div>
 
         <div class="card stagger d4" style="padding:12px 18px; background:rgba(248,250,252,0.92); font-size:15px; color:var(--slate); font-weight:600; line-height:1.45;">
-          能量守恒与边界：9G 牵引后 B3 真实升温至 32.71°C；3G 余量 0.17°C（分界 3–3.5G，26 组扫描 17 组保持分级，25/26 稳态合规、23/26 峰值零越限）。
+          温度来自模型；VM 网络实测与本页消融分开。
         </div>
       </div>
     </div>
   </section>
 
   <!-- P7: 8-Level OpenFlow Laser Scan + Ubuntu VM Benchmark -->
-  <section class="slide" data-idx="6" data-label="P7 · 真机与流表">
+  <section class="slide" data-idx="6" data-label="P7 · 方案成效">
     <div class="s-head">
       <div>
-        <div class="eyebrow">EMPIRICAL RESULTS II · 评分锚点：方案成效 10% + 计网专业性</div>
-        <h2 class="page-t">8 级 OpenFlow 1.3 正交栈 + Ubuntu VM 真机全场景实测</h2>
+        <h2 class="page-t">网络规则与历史 Mininet 实测</h2>
       </div>
-      <span class="page-tag">P7 · Ubuntu 24.04 + OVS 3.3.9</span>
     </div>
 
     <div class="stagger d1" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; margin-bottom:10px;">
       <div class="card card-teal" style="padding:10px 16px; display:flex; justify-content:space-between; align-items:center;">
         <div>
           <div class="count-up" data-target="3.67" data-suffix=" ms" data-dec="2" style="font-size:clamp(26px,2.25vw,34px); font-weight:800; color:var(--teal);">3.67 ms</div>
-          <div style="font-size:14px; font-weight:700; color:var(--slate);">10G 清洗后 RTT（原 44.55 ms）</div>
+          <div style="font-size:14px; font-weight:700; color:var(--slate);">10G 清洗后 RTT · 原 44.55 ms</div>
         </div>
         <span class="badge b-teal">10,644 pkts</span>
       </div>
@@ -779,7 +748,7 @@
       <div class="card" style="padding:10px 16px; display:flex; justify-content:space-between; align-items:center;">
         <div>
           <div class="count-up" data-target="24.4" data-suffix=" ms" data-dec="1" style="font-size:clamp(26px,2.25vw,34px); font-weight:800; color:#1d4ed8;">24.4 ms</div>
-          <div style="font-size:14px; font-weight:700; color:var(--slate);">OVS 流表下发（4.24 ms 恢复）</div>
+          <div style="font-size:14px; font-weight:700; color:var(--slate);">历史 OVS 规则下发 · 切换后 RTT 4.24 ms</div>
         </div>
         <span class="badge b-amber">policy_epoch</span>
       </div>
@@ -789,48 +758,46 @@
       <div class="card stagger d2" style="padding:12px 16px; display:flex; flex-direction:column; gap:8px; overflow:hidden;">
         <div style="font-size:17px; font-weight:800;">8 级 OpenFlow 1.3 确定性流表优先级栈</div>
         <div id="of-ladder" style="display:flex; flex-direction:column; justify-content:space-between; flex:1; gap:5px;">
-          <div class="of-row" style="background:#fef2f2; border-left:4px solid var(--crimson);"><b class="mono">P=400 (0x3eb)</b> 端口微隔离 DROP（DCN 底座）</div>
-          <div class="of-row" style="background:#f5f3ff; border-left:4px solid var(--violet);"><b class="mono">P=320 (0x3ed)</b> 防热乒乓上游削峰（核心创新）</div>
-          <div class="of-row" style="background:#eff6ff; border-left:4px solid var(--cobalt);"><b class="mono">P=300 (0x3e9)</b> DDoS 热前瞻清洗牵引至 B3</div>
-          <div class="of-row" style="background:#f0fdfa; border-left:4px solid var(--teal);"><b class="mono">P=200 (0x3ea)</b> 自适应 Meter 限流（1.52G）</div>
-          <div class="of-row" style="background:#f8fafc; border-left:4px solid #475569;"><b class="mono">P=20 (0x10)</b> 同机柜主机直连转发</div>
-          <div class="of-row" style="background:#fffbeb; border-left:4px solid var(--amber);"><b class="mono">P=15 (0x3ec)</b> Spine-2 备用重路由（夹在 20/10 间）</div>
-          <div class="of-row" style="background:#f8fafc; border-left:4px solid #94a3b8;"><b class="mono">P=10 / 0</b> 默认跨柜上联 (0x10) + Table-Miss (0x0)</div>
+          <div class="of-row" style="background:#fef2f2; border-left:4px solid var(--crimson);"><b class="mono">P=400 · 0x3eb</b> 端口微隔离 DROP</div>
+          <div class="of-row" style="background:#f5f3ff; border-left:4px solid var(--violet);"><b class="mono">P=320 · 0x3ed</b> 协同削峰场景转发 · 限速在 Spine 入口</div>
+          <div class="of-row" style="background:#eff6ff; border-left:4px solid var(--cobalt);"><b class="mono">P=300 · 0x3e9</b> DDoS 热前瞻清洗牵引至 B3</div>
+          <div class="of-row" style="background:#f0fdfa; border-left:4px solid var(--teal);"><b class="mono">P=200 · 0x3ea</b> 本地限流场景转发 · 速率由端口执行</div>
+          <div class="of-row" style="background:#f8fafc; border-left:4px solid #475569;"><b class="mono">P=20 · 0x10</b> 同机柜主机直连转发</div>
+          <div class="of-row" style="background:#fffbeb; border-left:4px solid var(--amber);"><b class="mono">P=15 · 0x3ec</b> Spine-2 备用重路由</div>
+          <div class="of-row" style="background:#f8fafc; border-left:4px solid #94a3b8;"><b class="mono">P=10 / 0</b> 默认跨柜上联 0x10 + Table-Miss 0x0</div>
         </div>
       </div>
 
       <div class="card stagger d3" style="padding:12px 16px; display:flex; flex-direction:column; justify-content:space-between; gap:8px; overflow:hidden;">
         <div>
-          <div style="font-size:17px; font-weight:800; margin-bottom:4px;">Ubuntu VM 真机全场景实测（10M 接入 / 50M 核心缩放）</div>
+          <div style="font-size:17px; font-weight:800; margin-bottom:4px;">历史基准 · Round 2 Mininet 实测</div>
           <table class="tbl tbl-compact">
             <thead>
-              <tr><th>实验阶段</th><th>下发规则（实测命中）</th><th>h1→h3 RTT</th><th>业务/扫描丢包</th><th>h1→h4 对照</th></tr>
+              <tr><th>实验阶段</th><th>下发规则与命中</th><th>h1→h3 RTT</th><th>业务/扫描丢包</th><th>h1→h4 对照</th></tr>
             </thead>
             <tbody>
               <tr><td>正常基线</td><td>cookie=0x10</td><td>4.21 ms</td><td>0.0% / 0.0%</td><td>0.0%</td></tr>
               <tr><td>DDoS 3/6/15G</td><td>border → h3</td><td style="color:var(--amber);">44.5 ms</td><td style="color:var(--crimson);">66.7% / 100%</td><td>0.0%</td></tr>
-              <tr class="best"><td>清洗牵引 ★</td><td>P=300 (10,644)</td><td>3.67 ms</td><td>0.0% 恢复</td><td>0.0%</td></tr>
-              <tr class="best"><td>微隔离 ★</td><td>P=400 (77)</td><td>—</td><td>h3→h5 100% 拦</td><td>0.0%</td></tr>
+              <tr class="best"><td>清洗牵引 ★</td><td>P=300 · 10,644 命中</td><td>3.67 ms</td><td>0.0% 恢复</td><td>0.0%</td></tr>
+              <tr class="best"><td>微隔离 ★</td><td>P=400 · 77 命中</td><td>—</td><td>h3→h5 100% 拦</td><td>0.0%</td></tr>
               <tr><td>Spine-1 断链</td><td>sp1 down</td><td>—</td><td style="color:var(--crimson);">100.0%</td><td>—</td></tr>
-              <tr class="best"><td>Spine-2 快切 ★</td><td>P=15 (12)</td><td>4.24 ms</td><td>0.0% 恢复</td><td>0.0%</td></tr>
+              <tr class="best"><td>Spine-2 快切 ★</td><td>P=15 · 12 命中</td><td>4.24 ms</td><td>0.0% 恢复</td><td>0.0%</td></tr>
             </tbody>
           </table>
         </div>
         <div style="font-size:12.5px; color:var(--muted); font-weight:600; background:#f8fafc; padding:7px 12px; border-radius:8px; line-height:1.38;">
-          口径说明：66.7% 为 Round 2 ping -c 3 粒度（现已升级 ping -c 10）；24.4 ms 为 ovs-ofctl 下发耗时；无损增量复位保留 0x10 消除 30% 瞬断；0x3ed 已同步 vm_sdn_agent.py 待 VM 上机实测。
+          历史丢包为 ping 探测；当前公屏业务丢包为 UDP 探测。24.4 ms 是规则下发，不是断流时间。协同削峰的每端口限速与两口合计丢弃（包/秒）看本轮公屏。
         </div>
       </div>
     </div>
   </section>
 
   <!-- P8: Morning Light River + V1–V3 Roadmap & Closing -->
-  <section class="slide" data-idx="7" data-label="P8 · 演进与致谢">
+  <section class="slide" data-idx="7" data-label="P8 · 发展规划">
     <div class="s-head">
       <div>
-        <div class="eyebrow">ROADMAP &amp; CONCLUSION · 评分锚点：方案思路合理性与演进规划 10%</div>
-        <h2 class="page-t">三阶段工程演进路线与现场交互邀请</h2>
+        <h2 class="page-t">发展规划：三阶段工程演进路线</h2>
       </div>
-      <span class="page-tag">P8 · V1.0 → V3.0</span>
     </div>
 
     <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:20px; flex:1; align-items:stretch;">
@@ -841,7 +808,7 @@
         </div>
         <ul class="p8-list">
           <li class="p8-item"><span class="p8-dot" style="background:var(--cobalt);"></span>192 m² 工业级 PBR 3D 机房与双视角</li>
-          <li class="p8-item"><span class="p8-dot" style="background:var(--cobalt);"></span>0.89 ms 三策略前瞻 + 在线自校准</li>
+          <li class="p8-item"><span class="p8-dot" style="background:var(--cobalt);"></span>30 秒三策略前瞻 + 在线自校准</li>
           <li class="p8-item"><span class="p8-dot" style="background:var(--cobalt);"></span>prio=320 防热乒乓 + 8 级 OpenFlow 栈</li>
           <li class="p8-item"><span class="p8-dot" style="background:var(--cobalt);"></span>Python 仿真 ↔ VM 真机热切换 + iPad 直连</li>
         </ul>
@@ -882,28 +849,42 @@
         </div>
       </div>
     </div>
+  </section>
 
-    <div class="card stagger d4" style="padding:18px 26px; margin-top:14px; background:#0f2942; color:#fff; display:flex; justify-content:space-between; align-items:center;">
-      <div style="font-size:clamp(20px,1.8vw,27px); font-weight:800;">
-        汇报完毕！诚邀评委老师拿起 iPad 亲自体验故障注入与一键闭环处置，并随时向我们提问！
+  <!-- P10: Closing Slide -->
+  <section class="slide" data-idx="8" data-label="P9 · 结束语">
+    <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:28px;">
+      <div class="stagger d1">
+        <span class="badge b-blue" style="font-size:17px; padding:8px 20px;">2027年第十届中国大学生工程实践与创新能力大赛 · 工程场景数字化赛项</span>
       </div>
-      <span class="mono" style="font-size:16px; color:#7dd3fc;">按 1 / 2 / 3 调出备用页 A1–A3</span>
+      <h1 class="stagger d2" style="font-size:clamp(48px,5.0vw,74px); font-weight:900; color:var(--ink); letter-spacing:2px;">
+        汇报完毕，感谢聆听！
+      </h1>
+      <div class="card stagger d3" style="max-width:960px; padding:28px 40px; background:#0f2942; color:#fff; border:none; box-shadow:0 20px 50px rgba(15,41,66,0.22);">
+        <div style="font-size:clamp(22px,2.0vw,30px); font-weight:800; line-height:1.55;">
+          请在 iPad 上点一下「高峰」。<br/>异常强度不变，看看正常业务能收到多少。
+        </div>
+      </div>
+      <div class="stagger d4" style="display:flex; gap:16px;" onclick="event.stopPropagation()">
+        <a class="launch-btn launch-primary" style="font-size:18px; padding:14px 28px;" href="http://localhost:5173/twin" target="_blank">打开 3D 大屏 /twin →</a>
+        <a class="launch-btn launch-secondary" style="font-size:18px; padding:14px 28px;" href="http://localhost:5173/pad" target="_blank">打开 iPad /pad →</a>
+      </div>
     </div>
   </section>
 
   <!-- BACKUP A1 -->
-  <section class="slide" data-idx="8" data-label="A1 · 鲁棒性与防热乒乓">
+  <section class="slide" data-idx="9" data-label="A1 · 鲁棒性与防热乒乓">
     <div class="s-head">
       <div>
-        <div class="eyebrow">APPENDIX A1 · 评委追问备用页（按 Esc 返回主线）</div>
-        <h2 class="page-t">在线自校准（A2 -8%）、防热乒乓（B3 -25%）与 26 组边界</h2>
+        <div class="eyebrow">APPENDIX A1 · 评委追问备用页</div>
+        <h2 class="page-t">在线自校准 A2 -8%、防热乒乓 B3 -25% 与 26 组边界</h2>
       </div>
       <button class="btn-pill" onclick="goMain(event)">返回主线</button>
     </div>
 
     <div style="display:grid; grid-template-columns:0.85fr 1.15fr; gap:20px; flex:1; min-height:0;">
       <div class="card" style="padding:16px; display:flex; flex-direction:column; gap:12px;">
-        <div style="font-size:18.5px; font-weight:800;">剧本 ⑤ 防热乒乓实机视图（5s 辨识 B3 -25%）</div>
+        <div style="font-size:18.5px; font-weight:800;">剧本 ⑤ 防热乒乓实机视图</div>
         <div class="shot-box" style="flex:1;" onclick="zoomImg('assets/crop_05_pingpong.png', event)">
           <img src="assets/crop_05_pingpong.png" alt="Anti-PingPong" />
           <div class="shot-cap">拒绝盲迁 B3 · prio=320 双柜全程零越限</div>
@@ -927,10 +908,10 @@
         <div class="card" style="padding:16px 18px; flex:1; display:flex; flex-direction:column; justify-content:center;">
           <div style="font-size:18.5px; font-weight:800; margin-bottom:8px;">2. A2 -8% 在线自校准与 26 组 OAT / 失配边界</div>
           <table class="tbl tbl-compact">
-            <thead><tr><th>验证项</th><th>静态标称 (OFF)</th><th>在线自校准 (ON)</th><th>边界结论</th></tr></thead>
+            <thead><tr><th>验证项</th><th>静态标称 OFF</th><th>在线自校准 ON</th><th>边界结论</th></tr></thead>
             <tbody>
-              <tr><td>3.0G (A2 -8%)</td><td>33.31°C 低估 · 峰 33.76°C</td><td style="color:var(--teal);">辨识 -8.0% · 34.12°C · 峰 33.61°C</td><td style="color:var(--teal);">✓ 准确压低峰值</td></tr>
-              <tr><td>9.0G (A2 -8%)</td><td>34.00°C / 0.3 s 硬联锁</td><td>辨识 -8.0% · 34.00°C / 0.3 s 压回</td><td style="color:var(--amber);">△ 零越限限标称精度内</td></tr>
+              <tr><td>3.0G · A2 -8%</td><td>33.31°C 低估 · 峰 33.76°C</td><td style="color:var(--teal);">辨识 -8.0% · 34.12°C · 峰 33.61°C</td><td style="color:var(--teal);">✓ 准确压低峰值</td></tr>
+              <tr><td>9.0G · A2 -8%</td><td>34.00°C / 0.3 s 硬联锁</td><td>辨识 -8.0% · 34.00°C / 0.3 s 压回</td><td style="color:var(--amber);">△ 零越限限标称精度内</td></tr>
               <tr><td>26 组 OAT 扫描</td><td>稳态合规 25 / 26</td><td>峰值零越限 23 / 26</td><td>3–3.5G 分级 17 / 26</td></tr>
               <tr><td>6 组失配其余 5 组</td><td>—</td><td style="color:var(--teal);">3G &amp; 9G 均 0.0 s 零越限</td><td style="color:var(--teal);">✓ 模型失配下稳健</td></tr>
             </tbody>
@@ -941,30 +922,44 @@
   </section>
 
   <!-- BACKUP A2 -->
-  <section class="slide" data-idx="9" data-label="A2 · 踩坑与现场兜底">
+  <section class="slide" data-idx="10" data-label="A2 · 入口丢弃与业务零丢包">
     <div class="s-head">
       <div>
-        <div class="eyebrow">APPENDIX A2 · 评委追问备用页（按 Esc 返回主线）</div>
-        <h2 class="page-t">6 大真实工程踩坑复盘与赛场离线兜底机制</h2>
+        <div class="eyebrow">APPENDIX A2 · B3 散热降额 · 单场 VM 快照</div>
+        <h2 class="page-t">入口在丢包，为什么业务还是 0%？</h2>
       </div>
       <button class="btn-pill" onclick="goMain(event)">返回主线</button>
     </div>
-
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px; flex:1; align-items:stretch;">
-      <div class="card" style="padding:22px 26px; display:flex; flex-direction:column; justify-content:center; font-size:clamp(17px,1.4vw,21px); line-height:1.6;"><b>① Mininet 并发锁死坑：</b>后台探针调 <span class="mono">host.cmd()</span> 触发 <span class="mono">AssertionError</span> → 改 <span class="mono">mnexec -a &lt;pid&gt;</span> 直接入命名空间并发执行。</div>
-      <div class="card" style="padding:22px 26px; display:flex; flex-direction:column; justify-content:center; font-size:clamp(17px,1.4vw,21px); line-height:1.6;"><b>② 流表优先级覆盖坑：</b>重路由初设 <span class="mono">prio=250</span> 误盖 <span class="mono">prio=20</span> 本地直连 → 精准调整至 <span class="mono">prio=15</span>（夹在 20 与 10 间）。</div>
-      <div class="card" style="padding:22px 26px; display:flex; flex-direction:column; justify-content:center; font-size:clamp(17px,1.4vw,21px); line-height:1.6;"><b>③ 跨策略半程采样撕裂：</b>VM 引入 <span class="mono">policy_epoch</span> 双端锁，策略切换作废半程探针并要求 <span class="mono">loss ≤ 5%</span> 才点亮验证。</div>
-      <div class="card" style="padding:22px 26px; display:flex; flex-direction:column; justify-content:center; font-size:clamp(17px,1.4vw,21px); line-height:1.6;"><b>④ Break-Before-Make 30% 瞬断：</b>reset 仅删 <span class="mono">0x3e9~0x3ed</span> 动态策略、保留 <span class="mono">0x10</span> 基础转发，连续 6 帧 0.0% 丢包。</div>
-      <div class="card" style="padding:22px 26px; display:flex; flex-direction:column; justify-content:center; font-size:clamp(17px,1.4vw,21px); line-height:1.6;"><b>⑤ kpps 翻倍与幂等坑：</b>修复同 tick 重复调用 <span class="mono">flows()</span> 累加缺陷，严格按实际步长 <span class="mono">dt=0.1s (10 Hz)</span> 积分。</div>
-      <div class="card card-teal" style="padding:22px 26px; display:flex; flex-direction:column; justify-content:center; font-size:clamp(17px,1.4vw,21px); line-height:1.6;"><b>⑥ 赛场无外网/VM 兜底：</b>所有 JS/CSS/图标/二维码本地打包 <b>0 外网请求</b>；VM 断连自动稳态运行在 Python 仿真引擎。</div>
+    <div class="a2-evidence">
+      <div class="a2-evidence-grid">
+        <article class="card" style="border-top:4px solid var(--cobalt);">
+          <span class="badge b-blue">01 · 处理动作</span>
+          <strong class="metric mono" style="color:var(--cobalt);">0.519 <small>Mbps／端口</small></strong>
+          <p>B4 接入 Spine 的两个入口分别限速：<span class="mono">sp1-eth5</span>、<span class="mono">sp2-eth5</span>。</p>
+        </article>
+        <article class="card" style="border-top:4px solid var(--amber);">
+          <span class="badge b-amber">02 · 处置代价</span>
+          <strong class="metric mono" style="color:#92400e;">3,524.9 <small>包／秒</small></strong>
+          <p>B4 接入 Spine 的两个入口合计实测丢弃，不是正常业务的丢包量。</p>
+        </article>
+        <article class="card card-teal" style="border-top:4px solid var(--teal);">
+          <span class="badge b-teal">03 · 业务结果</span>
+          <strong class="metric mono" style="color:#0f766e;">0.00<small>%</small></strong>
+          <p>正常业务 <span class="mono">h1→h3</span> 不走这两个入口；这次 UDP 探测没有观察到丢包。</p>
+        </article>
+      </div>
+      <div class="card" style="padding:12px 18px;">
+        <p><b>两种丢包，两个口径。</b> 入口计数回答「挡掉多少」，业务探针回答「正常用户有没有受影响」。这不代表高峰容量没有损失。</p>
+      </div>
+      <p>来源：Mininet 快照 <span class="mono">vm-20261219-121410</span> · B3 散热降额／效果验证。单场网络观测，不是通用保证。</p>
     </div>
   </section>
 
   <!-- BACKUP A3 -->
-  <section class="slide" data-idx="10" data-label="A3 · 文献与诚实边界">
+  <section class="slide" data-idx="11" data-label="A3 · 文献与诚实边界">
     <div class="s-head">
       <div>
-        <div class="eyebrow">APPENDIX A3 · 评委追问备用页（按 Esc 返回主线）</div>
+        <div class="eyebrow">APPENDIX A3 · 评委追问备用页</div>
         <h2 class="page-t">权威文献、行业调研依据与三条诚实边界</h2>
       </div>
       <button class="btn-pill" onclick="goMain(event)">返回主线</button>
@@ -1016,7 +1011,7 @@
             <span class="badge b-amber">仿真口径</span>
           </div>
           <p style="font-size:clamp(15px,1.22vw,17.5px); line-height:1.55; color:#7c2d12; font-weight:600;">
-            业界 DDoS 多在边界拦截，尚无现网实测“Meter 至 1.52G 后残余洪泛把真实物理机柜推过 33.8°C”（ToR 10G 为归一化满载刻度，τ = 0.8 s 为演示时间压缩），未做物理机房热实测。
+            不替代公网边界抗 DDoS。B4 是直连 Spine 的试验注入点，不是现实攻击源；温度、功耗和 PUE 是模型结果，未做物理机房热实测。
           </p>
         </div>
         <div class="card card-warm" style="flex:1; padding:16px 20px; border-left:5px solid #ea580c; display:flex; flex-direction:column; justify-content:center; gap:6px;">
@@ -1040,6 +1035,36 @@
       </div>
     </div>
   </section>
+  <section class="slide" data-idx="12" data-label="A4 · 被动温度计对照">
+    <div class="s-head">
+      <div>
+        <span class="badge b-blue">研究对照 · 60 秒离线模型复测</span>
+        <h2 class="page-t">不是撤掉保护，只是不提前看未来</h2>
+      </div>
+      <button class="btn-pill" onclick="event.stopPropagation(); show(5)">← 回方案对比</button>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:16px;">
+      <div class="card" style="padding:18px 22px;">
+        <div style="font-size:clamp(19px,1.7vw,26px); font-weight:800;">被动温度计：触线才动作</div>
+        <p style="font-size:clamp(15px,1.22vw,20px); margin-top:8px; color:var(--slate);">只看当前模型温度，不看 30 秒预测。保留限流和温度安全联锁，不额外加传感延迟。</p>
+      </div>
+      <div class="card card-teal" style="padding:18px 22px;">
+        <div style="font-size:clamp(19px,1.7vw,26px); font-weight:800;">孪生前瞻：越线前选策略</div>
+        <p style="font-size:clamp(15px,1.22vw,20px); margin-top:8px; color:var(--slate);">在相同工况和 33.8°C 红线下，先比较本地限流、B3 清洗和协同削峰的未来温度。</p>
+      </div>
+    </div>
+    <div class="card" style="padding:16px 22px;">
+      <table class="tbl tbl-compact">
+        <thead><tr><th>对照工况</th><th>被动温度计</th><th>孪生前瞻</th></tr></thead>
+        <tbody>
+          <tr><td>3G 轻载 · B3 清洗占用</td><td>0%</td><td>0%</td></tr>
+          <tr><td>9G 重载 · A2 峰值 / 越限</td><td>33.98°C / 0.2 s</td><td>33.21°C / 0 s</td></tr>
+          <tr><td>9G、B3 风量下降 25% · 双柜峰值 / 越限</td><td>33.98°C / 0.4 s</td><td>33.35°C / 0 s</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:10px; color:var(--slate); font-size:clamp(14px,1.1vw,18px);">轻载两组都不占用清洗资源。重载才看出动作时机的差别；这些是本轮仿真结果，不是物理机柜实测，也不是公屏或 iPad 的运行模式。</p>
+    </div>
+  </section>
 </div>
 
 <div id="lightbox" onclick="closeZoom()">
@@ -1050,9 +1075,10 @@
   <button onclick="prev()">←</button>
   <span id="hud-label" style="font-weight:700; min-width:125px; text-align:center;">P1 · 封面定位</span>
   <button onclick="next()">→</button>
-  <button id="b-a1" onclick="show(8)">A1</button>
-  <button id="b-a2" onclick="show(9)">A2</button>
-  <button id="b-a3" onclick="show(10)">A3</button>
+  <button id="b-a1" onclick="show(9)">A1</button>
+  <button id="b-a2" onclick="show(10)">A2</button>
+  <button id="b-a3" onclick="show(11)">A3</button>
+  <button id="b-a4" title="被动温度计对照（快捷键 4）" onclick="show(12)">A4</button>
   <button onclick="toggleFS()">全屏 F</button>
   <button onclick="toggleHUD()">隐藏 H</button>
 </div>
@@ -1100,11 +1126,11 @@ function animateBars(slideEl) {
 function show(i) {
   const prevCur = cur;
   cur = (i + slides.length) % slides.length;
-  if (cur <= 7) lastMain = cur;
+  if (cur <= 8) lastMain = cur;
   slides.forEach((s, idx) => s.classList.toggle('active', idx === cur));
   hudLabel.textContent = slides[cur].dataset.label || '';
-  prog.style.width = cur <= 7 ? `${((cur + 1) / 8) * 100}%` : '100%';
-  ['b-a1', 'b-a2', 'b-a3'].forEach((id, k) => document.getElementById(id).classList.toggle('on', cur === 8 + k));
+  prog.style.width = cur <= 8 ? `${((cur + 1) / 9) * 100}%` : '100%';
+  ['b-a1', 'b-a2', 'b-a3', 'b-a4'].forEach((id, k) => document.getElementById(id).classList.toggle('on', cur === 9 + k));
   if (cur === 1 && prevCur !== 1) setP2Dive(prevCur > 1);
   animateCounters(slides[cur]);
   if (cur === 5) animateBars(slides[cur]);
@@ -1112,11 +1138,11 @@ function show(i) {
 
 function next() {
   if (cur === 1 && !p2Dive) { setP2Dive(true); return; }
-  show(cur < 7 ? cur + 1 : (cur === 7 ? 0 : lastMain));
+  show(cur < 8 ? cur + 1 : (cur === 8 ? 0 : lastMain));
 }
 function prev() {
   if (cur === 1 && p2Dive) { setP2Dive(false); return; }
-  show(cur > 0 && cur <= 7 ? cur - 1 : (cur === 0 ? 7 : lastMain));
+  show(cur > 0 && cur <= 8 ? cur - 1 : (cur === 0 ? 8 : lastMain));
 }
 function goMain(e) { if (e) e.stopPropagation(); show(lastMain); }
 function toggleHUD() { document.getElementById('hud').classList.toggle('hidden'); }
@@ -1137,11 +1163,9 @@ function setP2Dive(dive, e) {
   p2Dive = dive;
   p2WaveTarget = dive ? 0.08 : 0.74;
   document.getElementById('p2-stage').classList.toggle('is-dived', dive);
-  document.getElementById('p2-btn-above').classList.toggle('active', !dive);
-  document.getElementById('p2-btn-dive').classList.toggle('active', dive);
   document.getElementById('p2-title').innerHTML = dive
-    ? '水面之下：被网管遮蔽的 <span style="color:var(--crimson);">33.8°C</span> 物理热暗礁'
-    : '水面之上：现行 SDN 网管一片绿，判定<span style="color:#15803d;">「已缓解」</span>';
+    ? '行业痛点：被网管遮蔽的 <span style="color:var(--crimson);">33.8°C</span> 物理热暗礁'
+    : '行业痛点：现行 SDN 网管一片绿，判定<span style="color:#15803d;">「已缓解」</span>';
 }
 
 function selectEng(which, e) {
@@ -1154,17 +1178,17 @@ function selectEng(which, e) {
 const p4Meta = {
   '3g': {
     badge: '3G 轻载：省清洗 100%', cls: 'badge b-teal',
-    note: '结论：3G 轻载预演峰值 33.68°C（实测 33.63°C 留足 0.17°C 余量），主动保持 Meter，省去 100% 清洗资源（分界 3–3.5G）。',
+    note: '结论：3G 轻载预测峰值 33.68°C、仿真稳态 33.63°C，留足 0.17°C 余量，主动保持 Meter，省去 100% 清洗资源。',
     badY1: 0.50, badY2: 0.50, goodY1: 0.49, goodY2: 0.50
   },
   '9g': {
     badge: '9G 重载：0.0 s 零越限', cls: 'badge b-teal',
-    note: '结论：9G 下在 A2 仅 ~33.2°C 时抢先迁至 B3，峰值压至 33.20°C（功耗 -21.9%），B3 真实升温至 32.71°C。',
+    note: '结论：9G 下在 A2 仅 ~33.2°C 时抢先迁至 B3，峰值压至 33.20°C、功耗降 21.9%，模型中 B3 升温至 32.71°C。',
     badY1: 0.34, badY2: 0.20, goodY1: 0.56, goodY2: 0.60
   },
   'pp': {
     badge: 'B3 -25%：防热乒乓削峰', cls: 'badge b-vio',
-    note: '结论：5s 辨识 B3 散热降额 -25%，预演拒迁（盲迁 B3 将烧至 35.61°C），改用核心层 prio=320 削峰，双柜全程 < 33.8°C。',
+    note: '结论：5s 辨识 B3 散热降额 -25%，预演拒迁以防 B3 飙至 35.61°C，改用核心层 prio=320 削峰，双柜全程 < 33.8°C。',
     badY1: 0.29, badY2: 0.14, goodY1: 0.54, goodY2: 0.57
   }
 };
@@ -1209,12 +1233,13 @@ document.addEventListener('keydown', (e) => {
   }
   if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); next(); }
   else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); prev(); }
-  else if (e.key === '1') show(8);
-  else if (e.key === '2') show(9);
-  else if (e.key === '3') show(10);
-  else if (e.key === 'Escape') { if (cur >= 8) goMain(); }
+  else if (e.key === '1') show(9);
+  else if (e.key === '2') show(10);
+  else if (e.key === '3') show(11);
+  else if (e.key === '4') show(12);
+  else if (e.key === 'Escape') { if (cur >= 9) goMain(); }
   else if (e.key === 'Home') show(0);
-  else if (e.key === 'End') show(7);
+  else if (e.key === 'End') show(8);
   else if (e.key.toLowerCase() === 'f') toggleFS();
   else if (e.key.toLowerCase() === 'h') toggleHUD();
 });
@@ -1307,8 +1332,8 @@ function renderLoop() {
     }
   }
 
-  // P3: Flowing optical streams switching color with engine toggle
-  if (cur === 2) {
+  // P4: Flowing optical streams switching color with engine toggle
+  if (cur === 3) {
     const col = p3Eng === 'vm' ? '#0d9488' : '#0284c7';
     for (let k = 0; k < 5; k++) {
       const x = cw * (0.16 + k * 0.17);
@@ -1320,8 +1345,8 @@ function renderLoop() {
     }
   }
 
-  // P8: Morning-light river of particles (#lamp-3 light homage)
-  if (cur === 7) {
+  // P9: Morning-light river of particles (#lamp-3 light homage)
+  if (cur === 8) {
     bgPts.forEach((p, idx) => {
       const z = ((p.y + tAnim * 0.06) % 1);
       const cx = cw * (0.5 + Math.sin(z * 5 + p.p) * (0.04 + z * 0.38) * 0.5);
@@ -1331,8 +1356,8 @@ function renderLoop() {
     });
   }
 
-  // P4 Archery-Target Lookahead Canvas (#aim-2 homage)
-  if (cur === 3) {
+  // P3 Archery-Target Lookahead Canvas (#aim-2 homage)
+  if (cur === 2) {
     rayState.badY1 += (rayState.badTargetY1 - rayState.badY1) * 0.12;
     rayState.badY2 += (rayState.badTargetY2 - rayState.badY2) * 0.12;
     rayState.goodY1 += (rayState.goodTargetY1 - rayState.goodY1) * 0.12;
@@ -1387,7 +1412,7 @@ function renderLoop() {
         drawRay([[ox, oy], [ox + (ex-ox)*0.34, h*rayState.badY1], [ex, h*rayState.badY2]], badCol, 2.5, badTxt, ox + (ex-ox)*0.40, h*0.16);
       }
       const goodCol = p4Mode === '3g' ? '#0d9488' : (p4Mode === '9g' ? '#0284c7' : '#7c3aed');
-      const goodTxt = p4Mode === '3g' ? '3G Meter 稳态 33.63°C（安全余量 0.17°C）' : (p4Mode === '9g' ? '0.89 ms 抢先迁 B3 → A2 33.20°C (0.0s 越限)' : '5s 自校准拒迁 + prio=320 → A2 33.32 / B3 32.84°C');
+      const goodTxt = p4Mode === '3g' ? '3G Meter 稳态 33.63°C · 安全余量 0.17°C' : (p4Mode === '9g' ? '模型建议牵引 B3 → A2 33.20°C · 0.0s 越限' : '5s 自校准拒迁 + prio=320 → A2 33.32 / B3 32.84°C');
       const gPts = [[ox, oy], [midX, h*rayState.goodY1], [ex, h*rayState.goodY2]];
       drawRay(gPts, goodCol, 4, goodTxt, ox + (ex-ox)*0.16, h*0.72);
 

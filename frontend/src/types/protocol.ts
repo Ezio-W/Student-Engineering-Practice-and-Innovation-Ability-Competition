@@ -69,14 +69,64 @@ export interface WireAlert {
   cleared: boolean;
 }
 
+export interface ShapingLimits {
+  border_policer_drop_pps?: number | null;
+  scrub_rx_mbps?: number | null;
+  border_offered_mbps?: number | null;
+  h3_egress_cap_mbps?: number | null;
+  h3_nominal_cap_mbps?: number | null;
+  border_ingress_cap_mbps?: number | null;
+}
+
+export interface StageFrame {
+  rev: number;
+  index: number;
+  title: string;
+  detail: string;
+  focus: string | null;
+  ms: number | null;
+  total_ms: number;
+  timing_basis?: "command" | "local" | "forecast" | "observation" | "ovs" | null;
+  source?: "sim" | "vm" | "vm-live" | "vm-recorded";
+  step_count?: number;
+  recorded_labels?: string[];
+  recorded_run?: string;
+  recorded_network?: ShapingLimits & {loss_pct?: number; loss_window_rounds?: number; rtt_ms?: number; throughput_mbps?: number; business_udp_goodput_mbps?: number; flow_count?: number};
+  vm_evidence?: Record<string, unknown>;
+  vm_network?:
+    | { status: "offline" | "unavailable" }
+    | { status: "measured"; received_at: string; scenario: string; flow_count: number; probe_path?: string;
+        sample_age_ms: number | null; loss_pct: number | null; rtt_ms: number | null; forward_mbps?: number | null };
+  passed?: boolean;
+}
+
+export interface BusinessLoad {
+  profile: "daily" | "peak" | "capacity";
+  status: "idle" | "running" | "done" | "no_pass" | "timeout" | "interrupted" | "unavailable";
+  progress?: number | null;
+  total_rounds?: number | null;
+  baseline_mbps?: number | null;
+  peak_available?: boolean;
+  after_mbps?: number | null;
+  offered_mbps?: number | null;
+  received_mbps?: number | null;
+}
+
 export interface WireStateData {
+  stage?: StageFrame;
+  b3_airflow_scale?: number | null;
   engine: string;
   tick: number;
   uptime_s: number;
-  fabric: {
+  fabric: ShapingLimits & {
     throughput_gbps: number;
     avg_rtt_ms: number;
     loss_pct: number;
+    business_udp_goodput_mbps?: number | null;
+    business_load?: BusinessLoad | null;
+    business_udp_loss_pct?: number | null;
+    model_upstream_cap_gbps?: number | null;
+    model_scrub_gbps?: number | null;
     flows_active: number;
     links_down: number;
     clients: number;
@@ -114,6 +164,7 @@ export interface WireStateData {
   alerts: WireAlert[];
   forecast?: TwinForecast | null;
   calibration?: TwinCalibration | null;
+  decision_snapshot?: DecisionSnapshot | null;
 }
 
 export interface TwinCalibration {
@@ -148,6 +199,18 @@ export interface TwinForecast {
   meter: PolicyForecast | null;
   scrub: PolicyForecast | null;
   hybrid?: PolicyForecast | null;
+}
+
+export interface DecisionSnapshot {
+  ts: number;
+  attack_gbps: number;
+  target_rack: string;
+  a2_temp_c: number;
+  recommended: string;
+  compute_ms: number;
+  meter: PolicyForecast | null;
+  scrub: PolicyForecast | null;
+  hybrid: PolicyForecast | null;
 }
 
 // --- Normalized View-Model Types for 3D Twin & Pad UI ---
@@ -215,11 +278,16 @@ export interface FlowRule {
   note: string;
 }
 
-export interface TelemetryPoint {
+export interface TelemetryPoint extends ShapingLimits {
+  business_load?: BusinessLoad | null;
+  model_scrub_gbps?: number | null;
+  model_upstream_cap_gbps?: number | null;
   timestamp: string;
   throughput_gbps: number;
   latency_ms: number;
   packet_loss_pct: number;
+  business_udp_goodput_mbps?: number | null;
+  business_udp_loss_pct?: number | null;
   active_rules: number;
   pue: number;
 }
@@ -275,6 +343,8 @@ export interface LiveComputationStats {
 }
 
 export interface SystemSnapshot {
+  stage?: StageFrame;
+  b3_airflow_scale?: number | null;
   engine_mode: EngineMode;
   active_scenario: ScenarioType;
   view_mode: ViewMode;
@@ -291,6 +361,7 @@ export interface SystemSnapshot {
   lan_pad_url: string;
   forecast?: TwinForecast | null;
   calibration?: TwinCalibration | null;
+  decision_snapshot?: DecisionSnapshot | null;
 }
 
 export type CommandAction =

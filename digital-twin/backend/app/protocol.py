@@ -67,6 +67,7 @@ class Action(str, Enum):
     enable_reroute = "enable_reroute"
     set_auto_pilot = "set_auto_pilot"
     set_rack_cooling = "set_rack_cooling"
+    set_business_profile = "set_business_profile"
     set_engine = "set_engine"
     reset = "reset"
 
@@ -127,10 +128,33 @@ class Rack(BaseModel):
     pue: float = 0.0
 
 
+class BusinessLoad(BaseModel):
+    profile: Literal["daily", "peak", "capacity"]
+    status: Literal["idle", "running", "done", "no_pass", "timeout", "interrupted", "unavailable"]
+    progress: int | None = None
+    total_rounds: int | None = None
+    baseline_mbps: float | None = None
+    peak_available: bool = False
+    after_mbps: float | None = None
+    offered_mbps: float | None = None
+    received_mbps: float | None = None
+
+
 class Fabric(BaseModel):
     throughput_gbps: float = 0.0
     avg_rtt_ms: float = 0.0
     loss_pct: float = 0.0
+    business_udp_goodput_mbps: float | None = None
+    business_udp_loss_pct: float | None = None
+    business_load: BusinessLoad | None = None
+    h3_egress_cap_mbps: float | None = None
+    h3_nominal_cap_mbps: float | None = None
+    border_ingress_cap_mbps: float | None = None
+    border_offered_mbps: float | None = None
+    border_policer_drop_pps: float | None = None
+    scrub_rx_mbps: float | None = None
+    model_scrub_gbps: float | None = None
+    model_upstream_cap_gbps: float | None = None
     flows_active: int = 0
     links_down: int = 0
     clients: int = 0
@@ -184,6 +208,19 @@ class TwinForecast(BaseModel):
     hybrid: PolicyForecast | None = None
 
 
+class DecisionSnapshot(BaseModel):
+    """Frozen snapshot of the Twin lookahead decision taken for the current attack."""
+    ts: float = 0.0
+    attack_gbps: float = 0.0
+    target_rack: str = "A2"
+    a2_temp_c: float = 0.0
+    recommended: str = "meter"
+    compute_ms: float = 0.0
+    meter: PolicyForecast | None = None
+    scrub: PolicyForecast | None = None
+    hybrid: PolicyForecast | None = None
+
+
 class Attack(BaseModel):
     active: bool = False
     intensity_gbps: float = 0.0
@@ -232,6 +269,7 @@ class Alert(BaseModel):
 
 class StateData(BaseModel):
     engine: str
+    b3_airflow_scale: float | None = None
     tick: int
     uptime_s: float
     fabric: Fabric
@@ -247,6 +285,7 @@ class StateData(BaseModel):
     alerts: list["Alert"] = Field(default_factory=list)
     forecast: TwinForecast | None = None
     calibration: TwinCalibration | None = None
+    decision_snapshot: DecisionSnapshot | None = None
 
 
 class HelloData(BaseModel):

@@ -1,0 +1,363 @@
+{
+  "version": 1,
+  "timing_schema": "measured-v1",
+  "recorded_at": "2026-12-19T12:15:05.779247+00:00",
+  "agent_url": "http://192.168.14.128:8090",
+  "run_id": "vm-20261219-121410",
+  "scenes": [
+    {
+      "id": "9g",
+      "run_id": "vm-20261219-121410",
+      "steps": [
+        {
+          "step": "detect",
+          "timing_basis": "command",
+          "ms": 54.34,
+          "title": "突发流量导致业务丢包",
+          "detail": "边界入口注入 9G 异常洪泛 · A1 业务源至 A2 18U 核心业务主机丢包 72.0% · 时延 43.46 ms",
+          "network": {
+            "flow_count": 6,
+            "loss_pct": 72.0,
+            "rtt_ms": 43.46
+          }
+        },
+        {
+          "step": "locate",
+          "timing_basis": "local",
+          "ms": 0.0025,
+          "title": "受影响主机位于 A2 机柜第 18U",
+          "detail": "A2 柜 18U 核心业务主机 host3 · 接入 A2 柜顶交换机 3 号口",
+          "network": {
+            "flow_count": 6,
+            "loss_pct": 72.0,
+            "rtt_ms": 43.46
+          }
+        },
+        {
+          "step": "evaluate",
+          "timing_basis": "forecast",
+          "ms": 3.13,
+          "title": "仅靠本地限流，A2 仍会过热",
+          "detail": "A2 预测峰值 34.85 °C　安全红线 33.8 °C",
+          "network": {
+            "flow_count": 6,
+            "loss_pct": 72.0,
+            "rtt_ms": 43.46
+          }
+        },
+        {
+          "step": "apply",
+          "timing_basis": "command",
+          "ms": 29.78,
+          "title": "异常流量已转入 B3 清洗",
+          "detail": "核心交换机下发 B3 清洗牵引策略 · 将异常洪泛改道至 B3 清洗机柜",
+          "network": {
+            "flow_count": 7,
+            "loss_pct": 0.0,
+            "rtt_ms": 3.43,
+            "throughput_mbps": 8.374
+          }
+        },
+        {
+          "step": "verify",
+          "timing_basis": "observation",
+          "ms": 6647.2161,
+          "title": "业务丢包连续达标",
+          "detail": "h1→h3 最近 3 轮最高丢包 0.00% · 连续 3 轮 ≤5% 才通过",
+          "network": {
+            "flow_count": 7,
+            "loss_pct": 0.0,
+            "rtt_ms": 3.45,
+            "scrub_rx_mbps": 41.204,
+            "throughput_mbps": 2.673,
+            "loss_window_rounds": 3
+          },
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "3g",
+      "run_id": "vm-20261219-121410",
+      "steps": [
+        {
+          "step": "detect",
+          "timing_basis": "command",
+          "ms": 53.16,
+          "title": "流量降至 3 Gbps，出现轻载拥塞",
+          "detail": "边界入口注入 3G 轻载洪泛 · A1 至 A2 18U 核心业务主机丢包 69.6%",
+          "network": {
+            "flow_count": 6,
+            "loss_pct": 69.6
+          }
+        },
+        {
+          "step": "locate",
+          "timing_basis": "local",
+          "ms": 0.0005,
+          "title": "受影响主机位于 A2 机柜第 18U",
+          "detail": "A2 柜 18U 核心业务主机 host3 · 接入 A2 柜顶交换机 3 号口",
+          "network": {
+            "flow_count": 6,
+            "loss_pct": 69.6
+          }
+        },
+        {
+          "step": "evaluate",
+          "timing_basis": "forecast",
+          "ms": 2.6,
+          "title": "本地限流可将 A2 温度控制在红线内",
+          "detail": "A2 预测峰值 33.51 °C　安全红线 33.8 °C",
+          "network": {
+            "flow_count": 6,
+            "loss_pct": 69.6
+          }
+        },
+        {
+          "step": "apply",
+          "timing_basis": "command",
+          "ms": 18.85,
+          "title": "启用本地限流，保留清洗资源",
+          "detail": "A2 柜顶交换机下发本地端口限流策略 · B3 清洗机柜保持待机",
+          "network": {
+            "flow_count": 7,
+            "loss_pct": 0.0,
+            "rtt_ms": 3.73,
+            "business_udp_goodput_mbps": 5.843,
+            "border_offered_mbps": 16.475,
+            "border_policer_drop_pps": 1329.4,
+            "h3_egress_cap_mbps": 9.238,
+            "h3_nominal_cap_mbps": 10.0,
+            "border_ingress_cap_mbps": 1.119
+          }
+        },
+        {
+          "step": "verify",
+          "timing_basis": "observation",
+          "ms": 1004.3057,
+          "title": "本地限流有效，未动用清洗柜",
+          "detail": "A1→A2 业务丢包 69.6% → 0.0% · 时延 3.73 ms · B3 清洗机柜零占用 · 预测峰值 33.51°C",
+          "network": {
+            "flow_count": 7,
+            "loss_pct": 0.0,
+            "rtt_ms": 3.73,
+            "business_udp_goodput_mbps": 5.843,
+            "border_offered_mbps": 16.476,
+            "border_policer_drop_pps": 1329.0,
+            "h3_egress_cap_mbps": 9.238,
+            "h3_nominal_cap_mbps": 10.0,
+            "border_ingress_cap_mbps": 1.119
+          },
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "b3-derated",
+      "run_id": "vm-20261219-121410",
+      "steps": [
+        {
+          "step": "detect",
+          "timing_basis": "command",
+          "ms": 53.08,
+          "title": "清洗柜散热降额，重载再次出现",
+          "detail": "边界入口注入 9G 洪泛 · B3 清洗柜风量降额 -25% · A1→A2 业务丢包 0.0%",
+          "network": {
+            "flow_count": 6,
+            "loss_pct": 0.0,
+            "rtt_ms": 3.62
+          }
+        },
+        {
+          "step": "locate",
+          "timing_basis": "local",
+          "ms": 0.0003,
+          "title": "受影响主机位于 A2 机柜第 18U",
+          "detail": "A2 柜 18U 核心业务主机 host3（A2 交换机 3 号口）· B3 清洗柜热裕量不足",
+          "network": {
+            "flow_count": 6,
+            "loss_pct": 0.0,
+            "rtt_ms": 3.62
+          }
+        },
+        {
+          "step": "evaluate",
+          "timing_basis": "forecast",
+          "ms": 3.52,
+          "title": "若转入清洗柜，B3 也会过热",
+          "detail": "B3 预测稳态 35.49 °C　安全红线 33.8 °C",
+          "network": {
+            "flow_count": 6,
+            "loss_pct": 0.0,
+            "rtt_ms": 3.62
+          }
+        },
+        {
+          "step": "apply",
+          "timing_basis": "command",
+          "ms": 54.29,
+          "title": "在 Spine 入口削峰",
+          "detail": "B4 → sp1-eth5 / sp2-eth5 · 每端口限速 · 不牵引到 B3",
+          "network": {
+            "flow_count": 8,
+            "loss_pct": 0.0,
+            "rtt_ms": 3.83,
+            "business_udp_goodput_mbps": 5.844,
+            "border_offered_mbps": 41.204,
+            "border_policer_drop_pps": 3509.9,
+            "h3_egress_cap_mbps": 10.0,
+            "h3_nominal_cap_mbps": 10.0,
+            "border_ingress_cap_mbps": 0.519
+          }
+        },
+        {
+          "step": "verify",
+          "timing_basis": "observation",
+          "ms": 1002.7961,
+          "title": "复核上游限速与业务丢包",
+          "detail": "防热乒乓削峰策略命中 119 包 · h1→h3 复测丢包 0.0% · 双柜温度由模型预测",
+          "network": {
+            "flow_count": 8,
+            "loss_pct": 0.0,
+            "rtt_ms": 3.83,
+            "business_udp_goodput_mbps": 5.844,
+            "border_offered_mbps": 41.209,
+            "border_policer_drop_pps": 3524.9,
+            "h3_egress_cap_mbps": 10.0,
+            "h3_nominal_cap_mbps": 10.0,
+            "border_ingress_cap_mbps": 0.519
+          },
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "lateral",
+      "run_id": "vm-20261219-121410",
+      "steps": [
+        {
+          "step": "detect",
+          "timing_basis": "command",
+          "ms": 59.73,
+          "title": "发现异常的横向访问",
+          "detail": "A2 柜 18U 失陷主机 host3 经 A2 交换机 3 号口横向探测相邻 A3 柜 18U 目标业务主机 host5 · 阻断前连通丢包 0.0%",
+          "network": {
+            "flow_count": 6,
+            "loss_pct": 0.0,
+            "rtt_ms": 3.98
+          }
+        },
+        {
+          "step": "locate",
+          "timing_basis": "local",
+          "ms": 0.0005,
+          "title": "异常来源位于 A2 机柜第 18U",
+          "detail": "失陷业务主机 host3（10.0.2.3）· 接入 A2 柜顶交换机 3 号口",
+          "network": {
+            "flow_count": 6,
+            "loss_pct": 0.0,
+            "rtt_ms": 3.98
+          }
+        },
+        {
+          "step": "evaluate",
+          "timing_basis": "local",
+          "ms": 0.0035,
+          "title": "异常主机与正常业务使用不同端口",
+          "detail": "仅隔离 A2 交换机 3 号口（18U 失陷主机）· 保留 4 号口同柜 30U 正常主机 host4",
+          "network": {
+            "flow_count": 6,
+            "loss_pct": 0.0,
+            "rtt_ms": 3.98
+          }
+        },
+        {
+          "step": "apply",
+          "timing_basis": "command",
+          "ms": 22.3,
+          "title": "已隔离异常端口",
+          "detail": "A2 柜顶交换机 3 号口下发端口微隔离阻断策略 · 仅隔离 18U 失陷主机",
+          "network": {
+            "flow_count": 7,
+            "loss_pct": 0.0,
+            "rtt_ms": 3.89
+          }
+        },
+        {
+          "step": "verify",
+          "timing_basis": "observation",
+          "ms": 805.5304,
+          "title": "异常访问已阻断，同柜业务正常",
+          "detail": "A2 失陷主机→A3 目标主机扫描阻断率 100.0% · 微隔离策略拦截 99 包 · 同柜 30U 正常主机 host4 业务丢包 0.0%",
+          "network": {
+            "flow_count": 7,
+            "loss_pct": 0.0,
+            "rtt_ms": 3.89
+          },
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "spine",
+      "run_id": "vm-20261219-121410",
+      "steps": [
+        {
+          "step": "detect",
+          "timing_basis": "command",
+          "ms": 78.86,
+          "title": "核心链路中断，业务出现丢包",
+          "detail": "B1 柜 42U 主核心交换机 Spine-1 全端口中断 · A1→A2 跨柜业务丢包 100.0%",
+          "network": {
+            "flow_count": 3
+          }
+        },
+        {
+          "step": "locate",
+          "timing_basis": "local",
+          "ms": 0.0045,
+          "title": "故障设备位于 B1 机柜第 42U",
+          "detail": "B1 柜 42U 主核心交换机 Spine-1（4 条汇聚上联接口中断）",
+          "network": {
+            "flow_count": 3
+          }
+        },
+        {
+          "step": "evaluate",
+          "timing_basis": "local",
+          "ms": 0.0179,
+          "title": "定位备用核心路径",
+          "detail": "拓扑配置：B2 柜 42U Spine-2 有 4 条汇聚上联 · 实际转发在复测阶段验证",
+          "network": {
+            "flow_count": 3
+          }
+        },
+        {
+          "step": "apply",
+          "timing_basis": "ovs",
+          "ms": 53.9,
+          "title": "业务已切至备用路径",
+          "detail": "四台接入交换机下发 Spine-2 备用核心切换策略 · 下发耗时 53.9 ms",
+          "network": {
+            "flow_count": 5,
+            "loss_pct": 0.0,
+            "rtt_ms": 3.98
+          }
+        },
+        {
+          "step": "verify",
+          "timing_basis": "observation",
+          "ms": 804.4642,
+          "title": "备用路径已承载业务，丢包归零",
+          "detail": "A1→A2 跨柜业务丢包 100.0% → 0.0% · 时延 3.98 ms · 备用切换策略命中 801 包",
+          "network": {
+            "flow_count": 5,
+            "loss_pct": 0.0,
+            "rtt_ms": 3.98
+          },
+          "passed": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { METER_LOSS_LIMIT_PCT } from "../types/lossTargets";
 import type {
   CommandAction,
   ComparisonMetrics,
@@ -154,6 +155,11 @@ export function useDigitalTwin() {
         if (env.type === "state" && env.data) {
           const st = env.data as WireStateData;
           setWireState(st);
+          if (st.stage) {
+            setHistory([]);
+            activeFaultKeyRef.current = "stage";
+            return;
+          }
           if (st.attack.active && st.attack.intensity_gbps > 0) {
             setAttackRateDraft(st.attack.intensity_gbps);
           }
@@ -214,12 +220,14 @@ export function useDigitalTwin() {
             const thresh = st.policies.thermal_threshold_c ?? 33.8;
             const b3Overheated = b3Temp >= thresh;
             const a2Overheated = a2Temp >= thresh;
+            const meterLoss = st.engine === "mininet" ? st.fabric.business_udp_loss_pct : st.fabric.loss_pct;
             const meterLooksStable =
               baseFault === "ddos" &&
               !st.policies.scrub &&
               !st.policies.hybrid_guard &&
               st.policies.meter_rate_gbps !== null &&
-              st.fabric.loss_pct <= 2.5 &&
+              (st.engine !== "mininet" || st.fabric.h3_egress_cap_mbps != null) &&
+              meterLoss != null && meterLoss <= METER_LOSS_LIMIT_PCT &&
               a2Temp < thresh;
 
             if (meterLooksStable) {
@@ -280,18 +288,30 @@ export function useDigitalTwin() {
           const fl = env.data.flows as WireFlow[];
           setWireFlows(fl);
 
-          // Real-time delta packet rate calculation (packets/sec)
+          // Real-time delta packet rate calculation (packets/sec) without zeroing between VM polls
           const totalPkts = fl.reduce((sum, f) => sum + (f.packet_count || 0), 0);
           const nowMs = Date.now();
           if (prevPktTotalRef.current !== null && prevPktTimeRef.current !== null) {
             const dtSec = (nowMs - prevPktTimeRef.current) / 1000;
             const dPkts = totalPkts - prevPktTotalRef.current;
-            if (dtSec > 0.05 && dPkts >= 0) {
-              setLivePps(Math.round(dPkts / dtSec));
+            if (dPkts > 0 && dtSec > 0.05) {
+              const instPps = dPkts / dtSec;
+              setLivePps((prev) =>
+                prev <= 0 ? Math.round(instPps) : Math.round(prev * 0.6 + instPps * 0.4),
+              );
+              prevPktTotalRef.current = totalPkts;
+              prevPktTimeRef.current = nowMs;
+            } else if (dPkts < 0) {
+              prevPktTotalRef.current = totalPkts;
+              prevPktTimeRef.current = nowMs;
+            } else if (dPkts === 0 && dtSec >= 1.5) {
+              setLivePps((prev) => (prev > 10 ? Math.round(prev * 0.65) : 0));
+              prevPktTimeRef.current = nowMs;
             }
+          } else {
+            prevPktTotalRef.current = totalPkts;
+            prevPktTimeRef.current = nowMs;
           }
-          prevPktTotalRef.current = totalPkts;
-          prevPktTimeRef.current = nowMs;
         } else if (env.type === "alert" && env.data) {
           const a = env.data;
           appendLog(
@@ -770,6 +790,17 @@ export function useDigitalTwin() {
       throughput_gbps: st.fabric.throughput_gbps,
       latency_ms: st.fabric.avg_rtt_ms,
       packet_loss_pct: st.fabric.loss_pct,
+      business_udp_goodput_mbps: st.fabric.business_udp_goodput_mbps,
+      business_load: st.fabric.business_load,
+      business_udp_loss_pct: st.fabric.business_udp_loss_pct,
+      h3_egress_cap_mbps: st.fabric.h3_egress_cap_mbps,
+      model_upstream_cap_gbps: st.fabric.model_upstream_cap_gbps,
+      h3_nominal_cap_mbps: st.fabric.h3_nominal_cap_mbps,
+      border_ingress_cap_mbps: st.fabric.border_ingress_cap_mbps,
+      border_offered_mbps: st.fabric.border_offered_mbps,
+      border_policer_drop_pps: st.fabric.border_policer_drop_pps,
+      scrub_rx_mbps: st.fabric.scrub_rx_mbps,
+      model_scrub_gbps: st.fabric.model_scrub_gbps,
       active_rules: st.fabric.flows_active,
       pue: roomPue,
     };
@@ -885,6 +916,8 @@ export function useDigitalTwin() {
     })();
 
     return {
+      stage: st.stage,
+      b3_airflow_scale: st.b3_airflow_scale ?? null,
       engine_mode: st.engine === "mininet" ? "mininet" : "sim",
       active_scenario,
       view_mode: viewMode,
@@ -905,6 +938,7 @@ export function useDigitalTwin() {
       },
       forecast: st.forecast ?? null,
       calibration: st.calibration ?? null,
+      decision_snapshot: st.decision_snapshot ?? null,
       racks,
       links,
       flow_rules,

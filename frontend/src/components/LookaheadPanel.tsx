@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, Cpu, Sparkles } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { ChevronDown, ChevronUp, Cpu, RotateCcw, Sparkles } from "lucide-react";
 import { useI18n } from "../i18n/i18n";
 import type { PolicyState, TwinCalibration, TwinForecast } from "../types/protocol";
 
@@ -8,7 +8,9 @@ interface LookaheadPanelProps {
   calibration?: TwinCalibration | null;
   policies: PolicyState;
   variant: "hud" | "pad";
-  onTogglePredictive?: (enabled: boolean) => void;
+  revealForecast?: boolean;
+  showCurrentPolicy?: boolean;
+  meterReadback?: { egressMbps?: number | null };
 }
 
 function toPolylinePoints(
@@ -30,12 +32,15 @@ export function LookaheadPanel({
   calibration,
   policies,
   variant,
-  onTogglePredictive,
+  revealForecast = false,
+  showCurrentPolicy = false,
+  meterReadback,
 }: LookaheadPanelProps) {
   const { lang, t } = useI18n();
   const [expanded, setExpanded] = useState(true);
+  const [replay, setReplay] = useState(0);
+  const revealId = useId();
 
-  const predictiveOn = policies.predictive_mode !== false;
   const isActive = Boolean((forecast?.active_attack ?? true) && forecast?.meter && forecast?.scrub);
   const b3DriftAbs = Math.abs(calibration?.b3_drift_pct ?? 0);
   const a2DriftAbs = Math.abs(calibration?.a2_drift_pct ?? 0);
@@ -75,11 +80,11 @@ export function LookaheadPanel({
 
   // Compute SVG coordinate mapping
   const width = 300;
-  const height = variant === "hud" ? 112 : 96;
+  const height = variant === "hud" ? 96 : 84;
   const padL = 28;
   const padR = 10;
   const padT = 10;
-  const padB = 18;
+  const padB = 14;
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
 
@@ -115,17 +120,18 @@ export function LookaheadPanel({
   const tHybrid = hybrid?.t_s?.length ? hybrid.t_s : defaultTs;
 
   const pingpongRisk = Boolean(forecast?.pingpong_risk);
+  const animate = revealForecast && isActive;
 
   return (
     <div
       className={
         variant === "hud"
-          ? "w-[336px] rounded-xl border border-violet-500/45 bg-slate-950/88 p-2.5 text-slate-100 shadow-2xl backdrop-blur-md"
+          ? "w-[316px] rounded-xl border border-violet-500/45 bg-slate-950/88 p-2 text-slate-100 shadow-2xl backdrop-blur-md"
           : "mt-3 rounded-xl border border-violet-500/40 bg-slate-900/85 p-2.5 text-slate-100"
       }
     >
       {/* Header */}
-      <div className="mb-1.5 flex items-center justify-between gap-2">
+      <div className="mb-1 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <span
             className={`h-2 w-2 rounded-full ${
@@ -145,10 +151,22 @@ export function LookaheadPanel({
                 : "border border-sky-500/40 bg-sky-950/60 text-sky-300"
             }`}
           >
+            <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
             {isActive
               ? `${forecast?.compute_ms.toFixed(2) ?? "0.00"} ms · ${t("lookaheadActive")}`
               : `${forecast?.compute_ms.toFixed(2) ?? "0.02"} ms · ${t("lookaheadStandby")}`}
           </span>
+          {animate && (
+            <button
+              type="button"
+              onClick={() => setReplay(n => n + 1)}
+              title={lang === "zh" ? "重播本轮预测曲线" : "Replay forecast curves"}
+              aria-label={lang === "zh" ? "重播本轮预测曲线" : "Replay forecast curves"}
+              className="rounded border border-slate-700/80 bg-slate-900 p-1 text-violet-200 hover:border-violet-400"
+            >
+              <RotateCcw size={12}/>
+            </button>
+          )}
           {variant === "hud" && (
             <button
               onClick={() => setExpanded(false)}
@@ -162,35 +180,8 @@ export function LookaheadPanel({
       </div>
 
       {/* A/B Mode Switcher: Predictive Twin ON vs Passive Thermometer Baseline */}
-      {onTogglePredictive && (
-        <div className="mb-1.5 grid grid-cols-2 gap-1 rounded-lg border border-slate-800 bg-slate-900/90 p-0.5 text-[10px] font-semibold">
-          <button
-            type="button"
-            onClick={() => onTogglePredictive(true)}
-            className={`rounded-md py-1 transition ${
-              predictiveOn
-                ? "bg-violet-600/85 text-white shadow"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            {t("lookaheadModePred")}
-          </button>
-          <button
-            type="button"
-            onClick={() => onTogglePredictive(false)}
-            className={`rounded-md py-1 transition ${
-              !predictiveOn
-                ? "bg-amber-600/85 text-white shadow"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            {t("lookaheadModePassive")}
-          </button>
-        </div>
-      )}
-
       {/* 30s Trajectory SVG Chart */}
-      <div className="rounded-lg border border-slate-800/90 bg-slate-950/80 p-1">
+      <div key={replay} className="rounded-lg border border-slate-800/90 bg-slate-950/80 p-1">
         <svg viewBox={`0 0 ${width} ${height}`} className="w-full overflow-visible">
           {/* Danger zone above redline */}
           <rect
@@ -311,7 +302,12 @@ export function LookaheadPanel({
 
           {/* Active 3-Strategy What-If Curves */}
           {isActive && meter && scrub ? (
-            <>
+            <g clipPath={animate ? `url(#${revealId})` : undefined}>
+              {animate && <defs>
+                <clipPath id={revealId}>
+                  <rect className="forecast-reveal" x={padL - 3} y={0} width={plotW + 6} height={height}/>
+                </clipPath>
+              </defs>}
               {/* 1. Meter (A2) */}
               {meter.a2_trace_c?.length ? (
                 <>
@@ -373,8 +369,12 @@ export function LookaheadPanel({
                   />
                 </>
               ) : null}
-            </>
+            </g>
           ) : null}
+          {animate && <svg x={padL} y={padT} width={plotW} height={plotH} overflow="visible" aria-hidden="true">
+            <line className="forecast-sweep" x1={0} y1={0} x2={0} y2={plotH}
+              stroke="#c4b5fd" strokeWidth={1} strokeDasharray="2 2"/>
+          </svg>}
         </svg>
 
         {/* Compact Legend */}
@@ -427,7 +427,7 @@ export function LookaheadPanel({
 
       {/* 3-Strategy Verdict Strip (Active DDoS) */}
       {isActive && meter && scrub && (
-        <div className="mt-1.5 grid grid-cols-3 gap-1 font-mono text-[9.5px]">
+        <div key={`verdict-${replay}`} className={`mt-1.5 grid grid-cols-3 gap-1 font-mono text-[9.5px]${animate ? " forecast-verdict" : ""}`}>
           {/* Meter */}
           <div
             className={`rounded border px-1.5 py-1 ${
@@ -443,7 +443,7 @@ export function LookaheadPanel({
               </span>
             </div>
             <div className="mt-0.5 font-semibold tabular-nums">
-              A2 {meter.pred_a2_steady_c.toFixed(1)}°C · {meter.pred_loss_pct.toFixed(0)}%
+              A2 {meter.pred_a2_peak_c.toFixed(2)}°C · {meter.pred_loss_pct.toFixed(1)}%
             </div>
           </div>
 
@@ -463,8 +463,8 @@ export function LookaheadPanel({
             </div>
             <div className="mt-0.5 font-semibold tabular-nums">
               {pingpongRisk
-                ? `B3 ${scrub.pred_b3_steady_c.toFixed(1)}°C`
-                : `A2 ${scrub.pred_a2_steady_c.toFixed(1)}°C · 0%`}
+                ? `B3 ${scrub.pred_b3_steady_c.toFixed(2)}°C`
+                : `A2 ${scrub.pred_a2_peak_c.toFixed(2)}°C · ${scrub.pred_loss_pct.toFixed(1)}%`}
             </div>
           </div>
 
@@ -487,18 +487,29 @@ export function LookaheadPanel({
               </span>
             </div>
             <div className="mt-0.5 font-semibold tabular-nums">
-              {hybrid ? `A2 ${hybrid.pred_a2_steady_c.toFixed(1)}°C · ${hybrid.pred_loss_pct.toFixed(1)}%` : "--"}
+              {hybrid ? `A2 ${hybrid.pred_a2_peak_c.toFixed(2)}°C · ${hybrid.pred_loss_pct.toFixed(2)}%` : "--"}
             </div>
           </div>
         </div>
       )}
 
+      {/* Recommendations are forecasts; current policy is shown separately. */}
+      {isActive && showCurrentPolicy && (
+        <p className="mt-1.5 px-1 text-[10px] text-slate-300">
+          {lang === "zh" ? "当前策略：" : "Current policy: "}
+          {policies.hybrid_guard ? (lang === "zh" ? "协同削峰" : "Hybrid")
+            : policies.divert_scrubber ? (lang === "zh" ? "牵引 B3" : "B3 scrubbing")
+            : policies.meter_rate_gbps != null
+              ? meterReadback
+                ? meterReadback.egressMbps != null
+                  ? `Meter · s2 → h3 ${meterReadback.egressMbps.toFixed(2)} Mbps`
+                  : (lang === "zh" ? "Meter · 出口限速未读回" : "Meter · Egress cap unavailable")
+                : `Meter ${policies.meter_rate_gbps.toFixed(2)} Gbps ${lang === "zh" ? "（模型）" : "(model)"}`
+            : (lang === "zh" ? "尚无限流或清洗" : "No Meter or scrubbing")}
+        </p>
+      )}
       {/* Compact 1-Line Impact Pill */}
-      {!predictiveOn ? (
-        <div className="mt-1.5 truncate rounded border border-amber-500/50 bg-amber-950/45 px-2 py-0.5 text-[10px] text-amber-200">
-          {t("lookaheadPassiveWarn")}
-        </div>
-      ) : isActive && meter && scrub ? (
+      {isActive && meter && scrub ? (
         <div
           className={`mt-1.5 truncate rounded border px-2 py-0.5 text-[10px] ${
             forecast?.recommended === "hybrid"
@@ -510,15 +521,15 @@ export function LookaheadPanel({
         >
           {forecast?.recommended === "hybrid"
             ? lang === "zh"
-              ? `✓ 预演 B3 飙至 ${scrub.pred_b3_steady_c.toFixed(1)}°C → 切 prio=320 拒迁`
-              : `✓ Scrub@B3 ${scrub.pred_b3_steady_c.toFixed(1)}°C → prio=320 guard`
+              ? `预测 B3 ${scrub.pred_b3_steady_c.toFixed(1)}°C · 建议协同削峰`
+              : `B3 forecast: ${scrub.pred_b3_steady_c.toFixed(1)}°C · Hybrid recommended`
             : forecast?.recommended === "scrub"
               ? lang === "zh"
-                ? `✓ 预演 Meter 越线 ${meter.pred_a2_steady_c.toFixed(1)}°C → 抢先牵引 B3`
-                : `✓ Meter ${meter.pred_a2_steady_c.toFixed(1)}°C → preempt B3 scrub`
+                ? `预测仅限流会越线 · 建议牵引 B3`
+                : `Meter forecast exceeds limit · B3 diversion recommended`
               : lang === "zh"
-                ? `✓ 预演 ${meter.pred_a2_steady_c.toFixed(1)}°C 安全 → 省清洗 100%`
-                : `✓ ${meter.pred_a2_steady_c.toFixed(1)}°C safe → save 100% scrub`}
+                ? `预测本地限流可守住红线 · 建议不启用清洗`
+                : `Meter forecast within limit · Local Meter recommended`}
         </div>
       ) : null}
 

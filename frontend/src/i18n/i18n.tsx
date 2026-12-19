@@ -4,21 +4,21 @@ export type Lang = "zh" | "en";
 
 const DICT = {
   // Header & Common
-  appTitle: { zh: "数据中心数字孪生与 SDN 运维控制台", en: "DCIM + SDN Digital Twin Console" },
+  appTitle: { zh: "数字孪生 · SDN 控制台", en: "DCIM + SDN Console" },
   appSub: {
     zh: "2 Spine + 4 Leaf + 8 Host + 清洗机柜 · 东西向安全与弹性运维",
     en: "Leaf-Spine 8-Rack Fabric · East-West Security & Elastic Ops",
   },
-  physicalView: { zh: "物理机房视图", en: "Physical View" },
-  xrayView: { zh: "逻辑拓扑透视", en: "Topology X-Ray" },
-  thermalView: { zh: "热力能耗视图", en: "Thermal / PUE" },
+  physicalView: { zh: "物理", en: "Physical" },
+  xrayView: { zh: "逻辑", en: "Logical" },
+  thermalView: { zh: "热力", en: "Thermal" },
   thermalLegend: { zh: "出风温热力", en: "Outlet Thermal" },
   thermalCool: { zh: "正常 (≤32.5°C)", en: "Cool (≤32.5°C)" },
   thermalWarm: { zh: "升温 (33.5°C)", en: "Warm (33.5°C)" },
   thermalHot: { zh: "热点 (≥34.2°C)", en: "Hotspot (≥34.2°C)" },
   padViewModeTitle: { zh: "大屏三维视图切换", en: "3D Viewport Mode" },
-  simEngine: { zh: "Python 仿真引擎 (10 Hz)", en: "Python Sim Engine (10 Hz)" },
-  mininetEngine: { zh: "Mininet + OpenFlow 1.3", en: "Mininet + OpenFlow 1.3" },
+  simEngine: { zh: "仿真 10Hz", en: "Sim 10Hz" },
+  mininetEngine: { zh: "Mininet", en: "Mininet" },
   ipadViewBtn: { zh: "iPad 控制端", en: "iPad Pad View" },
   screenViewBtn: { zh: "3D 大屏", en: "3D Screen" },
   live: { zh: "实时同步", en: "LIVE" },
@@ -37,10 +37,10 @@ const DICT = {
   tabInspector: { zh: "机柜与流表", en: "Rack & Flows" },
 
   // 3D Viewport
-  legendTitle: { zh: "链路利用率与流量状态色阶", en: "Link Utilization & Flow Overlay" },
+  legendTitle: { zh: "链路状态", en: "Link Status" },
   legNormal: { zh: "正常业务", en: "Normal" },
   legAttack: { zh: "DDoS / 横向扫描", en: "DDoS / Scan" },
-  legDiverted: { zh: "清洗牵引 (Rack-B3)", en: "Diverted (Scrubber)" },
+  legDiverted: { zh: "清洗牵引", en: "Scrubber" },
   legDown: { zh: "链路断开", en: "Link Down" },
   resetCamera: { zh: "重置视角", en: "Reset Camera" },
 
@@ -61,26 +61,26 @@ const DICT = {
   badgeFailover: { zh: "重路由承载", en: "Failover Active" },
 
   // Telemetry Sidebar
-  telemetryHeader: { zh: "全网实时遥测与 SDN 指标", en: "Telemetry & SDN Metrics" },
-  chartThroughput: { zh: "全网总吞吐 (Gbps)", en: "Throughput (Gbps)" },
+  telemetryHeader: { zh: "实时遥测", en: "Telemetry" },
+  chartThroughput: { zh: "吞吐 (Gbps)", en: "Throughput (Gbps)" },
   chartThroughputSub: { zh: "Leaf-Spine 无阻塞架构", en: "Leaf-Spine Fabric" },
-  chartLatency: { zh: "跨机柜往返时延 (RTT)", en: "Cross-Rack RTT (ms)" },
+  chartLatency: { zh: "时延 (ms)", en: "Latency (ms)" },
   chartLatencySub: { zh: "h1 → h3 端到端往返耗时", en: "h1 → h3 Round-Trip" },
-  chartLoss: { zh: "业务丢包率 (%)", en: "Packet Loss (%)" },
+  chartLoss: { zh: "丢包率 (%)", en: "Loss (%)" },
   chartLossAnomaly: { zh: "检测到异常丢包", en: "Anomaly Detected" },
   chartLossHealthy: { zh: "运行正常", en: "Healthy" },
-  chartRules: { zh: "活跃 OpenFlow 流表项", en: "Active OpenFlow Rules" },
+  chartRules: { zh: "OpenFlow 流表", en: "OpenFlow Rules" },
   chartRulesSub: { zh: "OpenFlow 1.3", en: "OpenFlow 1.3" },
 
   // Rack Inspector
   inspectSuffix: { zh: "物理检视", en: "Inspection" },
   metricsBack: { zh: "返回遥测", en: "Metrics" },
-  elevationTitle: { zh: "机柜设备分布 (42U 标准柜)", en: "Rack Layout (42U)" },
-  dcimMapping: { zh: "DCIM 物理资产映射", en: "DCIM Physical Mapping" },
+  elevationTitle: { zh: "设备分布 (42U)", en: "Layout (42U)" },
+  dcimMapping: { zh: "DCIM 映射", en: "DCIM Map" },
   powerLabel: { zh: "功耗", en: "Power" },
   tempLabel: { zh: "进/出风温", en: "In/Out Temp" },
-  flowTableTitle: { zh: "OpenFlow 1.3 实时流表", en: "OpenFlow 1.3 Flow Table" },
-  liveRulesCount: { zh: "当前流表数", en: "Live Rules" },
+  flowTableTitle: { zh: "OpenFlow 流表", en: "OpenFlow Rules" },
+  liveRulesCount: { zh: "共", en: "Total" },
   flowTierPolicy: { zh: "策略调控", en: "POLICY" },
   flowTierBase: { zh: "基础转发", en: "BASE FWD" },
   flowTierMiss: { zh: "TABLE-MISS", en: "TABLE-MISS" },
@@ -141,7 +141,7 @@ const DICT = {
   pueLabel: { zh: "能效比 PUE", en: "PUE" },
 
   guideNormal: {
-    zh: "8 机柜运行正常，点上方「6分钟剧本」或故障按钮开始演示。",
+    zh: "8 机柜正常 · 选择主线演练开始",
     en: "All 8 racks healthy. Pick a Demo Script or scenario above.",
   },
   guideDdosAttack: {
@@ -157,12 +157,12 @@ const DICT = {
     en: "Meter Converged: A2 under 33.8°C, 100% scrubber saved!",
   },
   guideDdosHybridMitigated: {
-    zh: "防热乒乓生效：prio=320 上游削峰压稳 A2/B3（4.5% 可控降级）。",
-    en: "Anti-PingPong Active: prio=320 guard keeps A2/B3 < 33.8°C (4.5% loss).",
+    zh: "防热乒乓生效：prio=320 上游削峰压稳双柜",
+    en: "Anti-PingPong Active: prio=320 upstream shaping stabilizing A2/B3",
   },
   guideDdosThermalPingPong: {
-    zh: "🚨 被动温度计热乒乓振荡！A2 ↔ B3 轮流突破 33.8°C，请切回「孪生前瞻 ON」！",
-    en: "🚨 Passive Thermal Ping-Pong! A2 <-> B3 oscillating > 33.8°C — switch to Predictive ON!",
+    zh: "控制器记录到 A2 与 B3 来回切换的热振荡。",
+    en: "The controller recorded thermal oscillation between A2 and B3.",
   },
   guideDdosThermalBreach: {
     zh: "⚠️ 热越限：Rack-A2 突破 33.8°C 红线，纯限流无法解除热过载！",
@@ -197,8 +197,8 @@ const DICT = {
   roleSpine: { zh: "核心汇聚交换机 (Spine)", en: "Core Spine Switch" },
   roleScrubber: { zh: "DDoS 流量清洗中心", en: "DDoS Scrubber Appliance" },
   roleBorder: { zh: "外部边界出口网关", en: "External Border Gateway" },
-  roleHostTarget: { zh: "业务主机 (主要受攻/演练靶机)", en: "Compute Host (Demo Target)" },
-  roleHostControl: { zh: "正常业务对照机 (验证微隔离零误伤)", en: "Healthy Control Host (Zero-Impact)" },
+  roleHostTarget: { zh: "业务主机 · 靶机", en: "Target Host" },
+  roleHostControl: { zh: "对照机 · 零误伤", en: "Control Host" },
   roleHostNormal: { zh: "业务计算服务器", en: "Compute Server" },
 
   // Camera Presets & Dual-Perspective Mode
@@ -207,7 +207,7 @@ const DICT = {
   camIso: { zh: "等轴测", en: "Isometric" },
   camTop: { zh: "俯视图", en: "Top-Down" },
   camFront: { zh: "正视图", en: "Front" },
-  camHint: { zh: "左键旋转 · 滚轮缩放 · 右键平移 · V 切换视角", en: "Drag orbit · Scroll zoom · Right-drag pan · V toggle" },
+  camHint: { zh: "拖拽旋转 · 滚轮缩放 · V 视角", en: "Drag · Scroll · V view" },
   fpWayEntry: { zh: "冷通道入口", en: "Aisle Entry" },
   fpWayAisle: { zh: "冷通道内部", en: "Cold Aisle" },
   fpWayRackA2: { zh: "检视 Rack-A2", en: "Inspect Rack-A2" },
@@ -236,7 +236,7 @@ const DICT = {
   autoOnTag: { zh: "开启", en: "ON" },
   autoOffTag: { zh: "手动", en: "MANUAL" },
   autoLockedBadge: { zh: "自动闭环托管中 · 手动策略已锁定", en: "Auto-Pilot Active · Manual Locked" },
-  switchManualBtn: { zh: "切手动", en: "Manual" },
+  switchManualBtn: { zh: "手动", en: "Manual" },
   autoManagedTag: { zh: "自动托管", en: "AUTO" },
 
   // 4-Step Manual Stepper & Live Calculation Readouts
@@ -272,21 +272,14 @@ const DICT = {
     en: "Ensure your phone or iPad is on the same Wi-Fi / hotspot",
   },
   qrClose: { zh: "关闭", en: "Close" },
-  demoLabel: { zh: "6分钟剧本：", en: "Demo Script:" },
-  demoPreset1: { zh: "① 轻载限流 (3G)", en: "1. Light Meter (3G)" },
-  demoPreset2: { zh: "② 重载热迁 (9G)", en: "2. Heavy Thermal (9G)" },
-  demoPreset3: { zh: "③ 微隔离 (Scan)", en: "3. Micro-Seg (Scan)" },
-  demoPreset4: { zh: "④ 毫秒快切 (Spine)", en: "4. Fast Failover" },
-  demoPreset5: { zh: "⑤ 防热乒乓 (B3降额)", en: "5. Anti-PingPong (B3)" },
-  demoPresetReset: { zh: "⑥ 复位基线", en: "6. Reset" },
 
   // Dedicated 30s Lookahead HUD & Pad Panel
-  lookaheadHudTitle: { zh: "数字孪生 30s 物理前瞻", en: "30s Twin Lookahead" },
+  lookaheadHudTitle: { zh: "30s 物理前瞻", en: "30s Lookahead" },
   lookaheadStandby: { zh: "待机巡航", en: "STANDBY" },
   lookaheadActive: { zh: "三策略推演", en: "3-WAY WHAT-IF" },
   lookaheadStandbyHint: {
-    zh: "点剧本 ①/②/⑤ 触发三策略对比",
-    en: "Run Demo ①/②/⑤ for 3-way forecast",
+    zh: "点 ①/②/⑤ 看三策略",
+    en: "Run ①/②/⑤ for forecast",
   },
   lookaheadRedline: { zh: "红线", en: "Redline" },
   lookaheadCollapse: { zh: "收起", en: "Hide" },
@@ -294,16 +287,16 @@ const DICT = {
   lookaheadMeterShort: { zh: "Meter 限流", en: "Meter" },
   lookaheadScrubShort: { zh: "牵引 B3", en: "Scrub B3" },
   lookaheadHybridShort: { zh: "协同削峰", en: "Hybrid" },
-  lookaheadCalLabel: { zh: "在线热导 Ĝth", en: "Online Ĝth" },
-  lookaheadModePred: { zh: "孪生前瞻 ON", en: "Predictive ON" },
-  lookaheadModePassive: { zh: "被动温度计对照", en: "Passive Baseline" },
+  lookaheadCalLabel: { zh: "热导", en: "Ĝth" },
+  lookaheadModePred: { zh: "前瞻 ON", en: "Predict ON" },
+  lookaheadModePassive: { zh: "被动测温", en: "Passive" },
   lookaheadStaleBackend: {
     zh: "检测到旧版后端，请重启 ./start.sh 加载 30s 预测曲线",
     en: "Stale backend: restart ./start.sh for 30s traces",
   },
   lookaheadPassiveWarn: {
-    zh: "⚠ 被动对照：无预演，点「⑤」可见热乒乓振荡",
-    en: "⚠ Passive: no lookahead — run ⑤ for ping-pong",
+    zh: "当前未启用前瞻决策。",
+    en: "Predictive decisions are not enabled.",
   },
 } as const;
 

@@ -566,17 +566,17 @@ def write_markdown_report(
 
 ## 核心总览：轻载 (`3.0G`) + 重载 (`9.0G`) 五方案综合对比表
 
-> 一张表直接回答**“为什么需要数字孪生前瞻，而不是贴温度计越线触发”**：**无策略**业务瘫痪；**纯 Meter** 重载仍超 `33.8°C` 红线；**静态常开清洗**轻载盲目占满稀缺清洗（`99.3%`）；**公平被动热阈值**（无任何人为延迟）在 `9G` 下仍必然先冲破红线（峰值 **`{r_9['a2_temp_max']:.2f}°C`**, 超温 `{r_9['over_redline_s']:.1f}s`）才动作；唯有**本系统数字孪生前瞻闭环**（含真实 Meter 收敛动态预演，平均耗时 `{p_9['forecast_ms_mean']:.2f} ms`）实现**`9G` 峰值压低 `{peak_diff:.2f}°C`（`{p_9['a2_temp_max']:.2f}°C < 33.8°C`，`0.0 s` 零越限）+ `3G` 轻载省清洗 100%（峰值 `{p_3['a2_temp_max']:.2f}°C`，安全余量 `{g3_margin:.2f}°C`，预测误差 `{g3_pred_err:.2f}°C`）**。
+> 一张表直接回答**“为什么需要数字孪生前瞻，而不是贴温度计越线触发”**：**无策略**业务瘫痪；**纯 Meter** 重载仍超 `33.8°C` 红线；**静态常开清洗**轻载盲目占满稀缺清洗（`99.3%`）；**公平被动热阈值**（无任何人为延迟）在 `9G` 下本轮先触及红线（峰值 **`{r_9['a2_temp_max']:.2f}°C`**, 超温 `{r_9['over_redline_s']:.1f}s`）才动作；**本系统数字孪生前瞻闭环**（含真实 Meter 收敛动态预演，平均耗时 `{p_9['forecast_ms_mean']:.2f} ms`）实现**`9G` 峰值压低 `{peak_diff:.2f}°C`（`{p_9['a2_temp_max']:.2f}°C < 33.8°C`，`0.0 s` 零越限）+ `3G` 轻载省清洗 100%（峰值 `{p_3['a2_temp_max']:.2f}°C`，安全余量 `{g3_margin:.2f}°C`，预测误差 `{g3_pred_err:.2f}°C`）**。
 
 | 对比方案 | 9G 稳态丢包 | 9G 正常峰值 / 超温 | **B3 降额(-25%) 双柜峰值 / 超温** | 9G `A2` 功耗 (PUE) | 3G 清洗柜占用 | 综合达标判定 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | **1. 无策略基线** | {b_9['steady_loss']:.2f}% | {b_9['a2_temp_max']:.2f}°C / {b_9['over_redline_s']:.1f} s | {bd_b['dual_temp_max']:.2f}°C / {bd_b['dual_over_redline_s']:.1f} s | {b_9['a2_power_mean']:.2f} kW ({b_9['room_pue_mean']:.3f}) | 0.0% | ❌ 业务瘫痪 + 持续过热 |
 | **2. 纯网络 Meter (`1.52G`)** | {m_9['steady_loss']:.2f}% | {m_9['a2_temp_max']:.2f}°C / {m_9['over_redline_s']:.1f} s | {bd_m['dual_temp_max']:.2f}°C / {bd_m['dual_over_redline_s']:.1f} s | {m_9['a2_power_mean']:.2f} kW ({m_9['room_pue_mean']:.3f}) | 0.0% | ❌ 重载仍超 `33.8°C` 红线 |
 | **3. 静态常开清洗** | {s_9['steady_loss']:.2f}% | {s_9['a2_temp_max']:.2f}°C / {s_9['over_redline_s']:.1f} s | **{bd_s['dual_temp_max']:.2f}°C (`B3`爆温) / {bd_s['dual_over_redline_s']:.1f} s** | {s_9['a2_power_mean']:.2f} kW ({s_9['room_pue_mean']:.3f}) | **{s_3['scrub_occ_pct']:.1f}%** | ❌ 轻载浪费 + B3 降额热乒乓 |
-| **4. 公平被动热阈值（无孪生）** | {r_9['steady_loss']:.2f}% | **{r_9['a2_temp_max']:.2f}°C / {r_9['over_redline_s']:.1f} s*** | **{bd_r['dual_temp_max']:.2f}°C (热乒乓) / {bd_r['dual_over_redline_s']:.1f} s** | {r_9['a2_power_mean']:.2f} kW ({r_9['room_pue_mean']:.3f}) | `0.0%` | ⚠️ 无反事实推演，B3 降额酿热乒乓 |
-| **5. 孪生前瞻闭环（本系统）** | **{p_9['steady_loss']:.2f}%** | **{p_9['a2_temp_max']:.2f}°C / `{p_9['over_redline_s']:.1f} s`** | **`{bd_p['dual_temp_max']:.2f}°C` (协同降载) / `{bd_p['dual_over_redline_s']:.1f} s`** | **{p_9['a2_power_mean']:.2f} kW (-{pwr_drop_pct:.1f}%, {p_9['room_pue_mean']:.3f})** | **`{p_3['scrub_occ_pct']:.1f}%`** | **✅ 唯一全工况零越限达标** |
+| **4. 公平被动热阈值（无孪生）** | {r_9['steady_loss']:.2f}% | **{r_9['a2_temp_max']:.2f}°C / {r_9['over_redline_s']:.1f} s*** | **{bd_r['dual_temp_max']:.2f}°C  / {bd_r['dual_over_redline_s']:.1f} s** | {r_9['a2_power_mean']:.2f} kW ({r_9['room_pue_mean']:.3f}) | `0.0%` | 当前温度联锁，无预测 |
+| **5. 孪生前瞻闭环（本系统）** | **{p_9['steady_loss']:.2f}%** | **{p_9['a2_temp_max']:.2f}°C / `{p_9['over_redline_s']:.1f} s`** | **`{bd_p['dual_temp_max']:.2f}°C` (协同降载) / `{bd_p['dual_over_redline_s']:.1f} s`** | **{p_9['a2_power_mean']:.2f} kW (-{pwr_drop_pct:.1f}%, {p_9['room_pue_mean']:.3f})** | **`{p_3['scrub_occ_pct']:.1f}%`** | **按本轮模型结果判读** |
 
-> *注：第 4 组在仿真中采用无传感延迟的 `10 Hz` 理想温度计且热惯性时间常数压缩 `100×`（`{r_9['over_redline_s']:.1f} s` 约折合真实机房 `~20 s` 越限暴露）；真正拉出代差的是 **B3 降额(-25%) 工况**——被动温度计因无法预演迁移后果而引发 **`{bd_r['dual_over_redline_s']:.1f} s` 热乒乓过热**，本系统实现双柜 **`{bd_p['dual_over_redline_s']:.1f} s` 零越限**。
+> 第 4 组只使用当前温度，不使用前瞻；保留硬联锁。表中秒数是模型观察窗，不能直接换算成真实机房暴露时间。
 
 ---
 

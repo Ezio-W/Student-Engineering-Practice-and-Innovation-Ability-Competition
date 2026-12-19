@@ -12,6 +12,7 @@ import json
 import os
 import socket
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -20,6 +21,12 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import topo
+from .stage import Stage, judge_playback_order, simulation_recording, vm_recording
+from .vm_timing import record_vm_defense
+from .vm_suite_recorder import record_vm_five_scenes
+from .judge_recording import load_judge_recording
+from .active_recording import capture_active_recording
+from typing import Literal
 from .engine.base import CommandRejected, NetworkEngine
 from .engine.mininet import MininetEngine
 from .engine.sim import SimEngine
@@ -34,6 +41,7 @@ TICK_HZ = 10.0
 DT = 1.0 / TICK_HZ
 # 启动脚本通过 DCN_PORT 告知实际监听端口（8000 被占时会自动改用 8001…）
 PORT = int(os.environ.get("DCN_PORT", "8000"))
+VM_REPLAY_ONLY = os.environ.get("DCN_VM_REPLAY_ONLY") == "1"
 
 
 # --------------------------------------------------------------------------- #
@@ -69,9 +77,24 @@ class Hub:
         return len(self.clients)
 
 
+stage: Stage | None = None
+stage_rev = 0
+stage_lock = asyncio.Lock()
+# Checkpoints are captured once, then navigated without rerunning the engine.
+stage_recording: list[Stage] = []
+last_stage_results = []
+vm_capture_status: dict[str, object] = {
+    "running": False,
+    "scene_index": 0,
+    "total_scenes": 5,
+    "scene_label": "",
+    "phase_label": "",
+    "error": None,
+}
 sim_engine = SimEngine()
+sim_engine.apply_command("set_auto_pilot", {"enabled": True, "predictive_mode": True})
 mininet_engine = MininetEngine()
-engine: NetworkEngine = sim_engine
+engine: NetworkEngine = mininet_engine if VM_REPLAY_ONLY else sim_engine
 hub = Hub()
 seq = 0
 started_at = time.time()
@@ -88,14 +111,24 @@ async def tick_loop() -> None:
     while True:
         t0 = asyncio.get_running_loop().time()
         try:
+            if vm_capture_status["running"]:
+                await asyncio.sleep(0.1)
+                continue
+            if stage is not None and engine is sim_engine:
+                await asyncio.sleep(.1)
+                continue
             engine.step(DT)
+            if stage is not None:
+                engine.drain_alerts()
+                await asyncio.sleep(max(0.0, DT - (asyncio.get_running_loop().time() - t0)))
+                continue
 
             for alert in engine.drain_alerts():
                 await hub.broadcast(envelope("alert", alert, _seq()))
             if len(hub):
                 await hub.broadcast(envelope("state", live_state(), _seq()))
                 await hub.broadcast(envelope("flows", {
-                    "flows": [f.model_dump(mode="json") for f in engine.flows()],
+                    "flows": [f.model_dump(mode="json") for f in (stage.sim if stage else engine).flows()],
                 }, _seq()))
         except asyncio.CancelledError:
             raise
@@ -176,15 +209,148 @@ async def health():
     }
 
 
+def _judge_recording_path() -> Path:
+    return Path(os.environ.get("DCN_JUDGE_RECORDING", str(ROOT / "judge-recording.json")))
+
+
+def _on_capture_progress(scene_idx: int, total_scenes: int, scene_label: str, phase_label: str) -> None:
+    vm_capture_status.update(
+        scene_index=scene_idx,
+        total_scenes=total_scenes,
+        scene_label=scene_label,
+        phase_label=phase_label,
+    )
+
+
+async def _run_vm_suite_capture(path: Path) -> list[Stage]:
+    vm_capture_status.update(
+        running=True,
+        scene_index=1,
+        total_scenes=5,
+        scene_label="准备连接虚拟机",
+        phase_label="检查 :8090 状态",
+        error=None,
+    )
+    try:
+        await asyncio.to_thread(
+            record_vm_five_scenes,
+            mininet_engine.agent_url,
+            path,
+            ROOT.parent / "output" / "defense-replay",
+            _on_capture_progress,
+        )
+        return await asyncio.to_thread(load_judge_recording, path)
+    except Exception as exc:
+        vm_capture_status["error"] = str(exc)
+        raise
+    finally:
+        vm_capture_status["running"] = False
+
+
+@app.get("/api/stage/status")
+async def stage_status():
+    path = _judge_recording_path()
+    recorded_at = None
+    if path.is_file():
+        recorded_at = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat()
+    return {
+        **vm_capture_status,
+        "has_recording": path.is_file(),
+        "recorded_at": recorded_at,
+        "vm_url": mininet_engine.agent_url,
+    }
+
+
+@app.post("/api/stage/{action}")
+async def control_stage(
+    action: Literal["start", "next", "previous", "exit", "handoff", "restart", "record-vm", "record-vm-suite"],
+    rev: int = -1,
+):
+    async with stage_lock:
+        return await _control_stage(action, rev)
+
+
+async def _control_stage(action: str, rev: int):
+    global stage, stage_rev, stage_recording, last_stage_results
+    if action == "record-vm-suite":
+        if stage is not None and rev != stage_rev:
+            return JSONResponse({"message": "步骤已更新，请重新同步"}, status_code=409)
+    elif (action == "start" and stage) or (action != "start" and (not stage or rev != stage_rev)):
+        return JSONResponse({"message": "步骤已更新，请重新同步"}, status_code=409)
+
+    if action == "start":
+        path = _judge_recording_path()
+        if path.is_file():
+            try:
+                stage_recording = await asyncio.to_thread(load_judge_recording, path)
+            except (OSError, ValueError) as exc:
+                return JSONResponse({"message": f"答辩快照无法加载：{exc}"}, status_code=422)
+        elif engine is mininet_engine:
+            try:
+                stage_recording = await _run_vm_suite_capture(path)
+            except (OSError, ValueError) as exc:
+                return JSONResponse({"message": str(exc)}, status_code=503)
+        else:
+            stage_recording = await asyncio.to_thread(simulation_recording)
+        stage_recording = judge_playback_order(stage_recording)
+        stage = stage_recording[0]
+    elif action == "record-vm-suite":
+        path = _judge_recording_path()
+        try:
+            stage_recording = await _run_vm_suite_capture(path)
+        except (OSError, ValueError) as exc:
+            return JSONResponse({"message": str(exc)}, status_code=503)
+        stage_recording = judge_playback_order(stage_recording)
+        stage = stage_recording[0]
+    elif action == "record-vm":
+        if engine is mininet_engine:
+            return JSONResponse({"message": "当前已在回放虚拟机现场遥测"}, status_code=409)
+        result = await asyncio.to_thread(record_vm_defense, mininet_engine.agent_url)
+        if result.get("status") != "measured":
+            return JSONResponse({"message": "虚拟机录制未完成，请检查 SSH 隧道与计时服务"}, status_code=503)
+        try:
+            stage_recording = vm_recording(result)
+        except ValueError as exc:
+            return JSONResponse({"message": str(exc)}, status_code=502)
+        stage = stage_recording[0]
+    elif action in ("restart", "previous", "next"):
+        index = 0 if action == "restart" else stage.index + (1 if action == "next" else -1)
+        if not 0 <= index < len(stage_recording):
+            return JSONResponse({"message": "已到回放边界"}, status_code=409)
+        stage = stage_recording[index]
+    else:
+        if action == "handoff":
+            if stage.index != len(stage_recording) - 1:
+                return JSONResponse({"message": "请先完成演示"}, status_code=409)
+            last_stage_results = stage.history
+            if engine is sim_engine:
+                sim_engine.reset()
+                sim_engine.apply_command("set_auto_pilot", {"enabled": True, "predictive_mode": True})
+        stage = None
+        stage_recording.clear()
+    stage_rev += 1
+    if stage:
+        stage.frame["stage"]["rev"] = stage_rev
+    await hub.broadcast(envelope("state", live_state(), _seq()))
+    return {"ok": True, "revision": stage_rev}
+
+
+@app.get("/api/stage/results")
+async def stage_results():
+    return stage.history if stage else last_stage_results
+
+
 @app.get("/api/state")
 async def state():
+    if stage is not None:
+        return JSONResponse(stage.frame)
     return JSONResponse(json.loads(engine.snapshot().model_dump_json()))
 
 
 @app.get("/api/flows")
 async def flows():
     return JSONResponse(json.loads(json.dumps(
-        [f.model_dump(mode="json") for f in engine.flows()], ensure_ascii=False)))
+        [f.model_dump(mode="json") for f in (stage.sim if stage else engine).flows()], ensure_ascii=False)))
 
 
 @app.post("/api/command")
@@ -200,27 +366,35 @@ async def command(cmd: Command):
 
 def _dispatch_command(action: str, params: dict) -> dict:
     global engine
+    if VM_REPLAY_ONLY:
+        raise CommandRejected("read_only", "当前预览只读取虚拟机遥测，不发送控制指令")
+    if stage is not None:
+        raise CommandRejected("stage", "逐步演示中，请等待交接")
     if action == "set_engine":
         target = str(params.get("engine", "sim"))
-        current_auto = bool(engine.snapshot().policies.auto_pilot)
+        auto_policy = {"enabled": True, "predictive_mode": True}
         if target == "mininet":
             if not mininet_engine.check_health():
                 raise CommandRejected("engine_unavailable", f"Mininet VM ({mininet_engine.agent_url}) 未响应")
             mininet_engine.start()
             engine = mininet_engine
             try:
-                engine.apply_command("set_auto_pilot", {"enabled": current_auto})
+                engine.apply_command("set_auto_pilot", auto_policy)
             except Exception:
                 pass
-            return {"engine": "mininet", "url": mininet_engine.agent_url, "auto_pilot": current_auto}
+            return {"engine": "mininet", "url": mininet_engine.agent_url, "auto_pilot": True}
         engine = sim_engine
-        engine.apply_command("set_auto_pilot", {"enabled": current_auto})
-        return {"engine": "sim", "auto_pilot": current_auto}
+        engine.apply_command("set_auto_pilot", auto_policy)
+        return {"engine": "sim", "auto_pilot": True}
+    if action == "set_auto_pilot":
+        params = {**params, "predictive_mode": True}  # Passive arm is offline only.
     return engine.apply_command(action, params)
 
 
 def live_state():
     """Snapshot with the live client count filled in (initial push included)."""
+    if stage is not None:
+        return stage.frame
     st = engine.snapshot()
     st.fabric.clients = len(hub)
     return st
@@ -244,7 +418,7 @@ async def ws_endpoint(ws: WebSocket):
         ), _seq()))
         await client.push(envelope("state", live_state(), _seq()))
         await client.push(envelope("flows", {
-            "flows": [f.model_dump(mode="json") for f in engine.flows()],
+            "flows": [f.model_dump(mode="json") for f in (stage.sim if stage else engine).flows()],
         }, _seq()))
         while True:
             raw = await ws.receive_text()

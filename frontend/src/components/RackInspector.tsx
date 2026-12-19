@@ -22,6 +22,20 @@ function statusPillClass(status: string): string {
   }
 }
 
+function formatFlowRuleLabel(cookie: string, priority: number): string {
+  const names: Record<string, string> = {
+    "0x3eb": "端口微隔离阻断策略",
+    "0x3ed": "防热乒乓削峰策略",
+    "0x3e9": "B3 清洗牵引策略",
+    "0x3ea": "本地端口限流策略",
+    "0x3ec": "Spine-2 备用切换策略",
+    "0x10": "基础业务转发规则",
+    "0x0": "默认兜底转发规则",
+  };
+  const label = names[cookie] ?? "自定义流表策略";
+  return `${label} · 优先级 ${priority}`;
+}
+
 export function RackInspector({ rack, flowRules }: Props) {
   const { t } = useI18n();
 
@@ -36,7 +50,7 @@ export function RackInspector({ rack, flowRules }: Props) {
   };
 
   return (
-    <div className="flex h-full flex-col gap-3 overflow-y-auto p-3">
+    <div className="flex h-full flex-col gap-2 overflow-y-auto p-2">
       <div className="flex items-start justify-between border-b border-slate-800 pb-2">
         <div>
           <div className="flex items-center gap-2">
@@ -53,19 +67,19 @@ export function RackInspector({ rack, flowRules }: Props) {
         </div>
       </div>
 
-      <div className="rounded-lg border border-slate-700/80 bg-slate-900/80 p-3">
-        <div className="mb-2 flex items-center justify-between">
+      <div className="rounded-lg border border-slate-700/80 bg-slate-900/80 p-2">
+        <div className="mb-1 flex items-center justify-between">
           <span className="text-xs font-semibold text-slate-200">
             {rack.label} ({t("elevationTitle")})
           </span>
           <span className="font-mono text-[10px] text-slate-400">{t("dcimMapping")}</span>
         </div>
 
-        <div className="space-y-2 rounded border border-slate-800 bg-[#0b1120] p-2.5">
+        <div className="space-y-1.5 rounded border border-slate-800 bg-[#0b1120] p-2">
           {rack.devices.map((dev) => (
             <div
               key={dev.id}
-              className={`rounded border p-2 ${
+              className={`rounded border p-1.5 ${
                 dev.status === "attack"
                   ? "border-red-500/70 bg-red-950/30"
                   : dev.status === "isolated"
@@ -86,9 +100,9 @@ export function RackInspector({ rack, flowRules }: Props) {
                 </span>
               </div>
 
-              <div className="mt-1 text-[11px] text-slate-300">{getRoleDesc(dev)}</div>
+              <div className="mt-0.5 text-[11px] text-slate-300">{getRoleDesc(dev)}</div>
 
-              <div className="mt-1 flex justify-between font-mono text-[10px] text-slate-400">
+              <div className="mt-0.5 flex justify-between font-mono text-[10px] text-slate-400">
                 <span>RX: {dev.rx_gbps.toFixed(2)} Gbps</span>
                 <span className={dev.drop_pct > 2 ? "font-semibold text-red-400" : ""}>
                   Drop: {dev.drop_pct.toFixed(1)}%
@@ -96,7 +110,7 @@ export function RackInspector({ rack, flowRules }: Props) {
               </div>
 
               {dev.ports.length > 0 && (
-                <div className="mt-2 grid grid-cols-2 gap-1.5">
+                <div className="mt-1 grid grid-cols-2 gap-1">
                   {dev.ports.map((port) => (
                     <div
                       key={port.id}
@@ -121,8 +135,8 @@ export function RackInspector({ rack, flowRules }: Props) {
         </div>
       </div>
 
-      <div className="rounded-lg border border-slate-700/80 bg-slate-900/80 p-3">
-        <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="rounded-lg border border-slate-700/80 bg-slate-900/80 p-2">
+        <div className="mb-1 flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-slate-200">{t("flowTableTitle")}</span>
           <span className="font-mono text-[10px] text-emerald-400">
             {t("flowBreakdownPolicy")}{" "}
@@ -132,11 +146,11 @@ export function RackInspector({ rack, flowRules }: Props) {
             {t("liveRulesCount")}: {flowRules.length}
           </span>
         </div>
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           {flowRules.map((rule, idx) => (
             <div
               key={`${rule.cookie}-${rule.priority}-${idx}`}
-              className={`rounded border p-2.5 text-[11px] ${
+              className={`rounded border p-2 text-[11px] ${
                 rule.status === "mitigation"
                   ? "border-red-500/60 bg-red-950/25 text-slate-100"
                   : rule.status === "base"
@@ -165,8 +179,8 @@ export function RackInspector({ rack, flowRules }: Props) {
                 </span>
               </div>
               <div className="flex items-center justify-between font-mono text-[10px] text-slate-400">
-                <span>
-                  prio={rule.priority} · {rule.cookie}
+                <span title={`OpenFlow cookie=${rule.cookie} priority=${rule.priority}`}>
+                  {formatFlowRuleLabel(rule.cookie, rule.priority)}
                 </span>
                 <span
                   className={

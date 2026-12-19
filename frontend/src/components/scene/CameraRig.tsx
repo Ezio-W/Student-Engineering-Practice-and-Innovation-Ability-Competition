@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -13,6 +13,10 @@ import {
 } from "./constants";
 
 interface Props {
+  stageLocked?: boolean;
+  stagePhase?: number;
+  stagePair?: string | null;
+  recenter?: number;
   cameraMode: CameraMode;
   focusedRack: string | null;
   overviewPreset: OverviewPreset;
@@ -21,6 +25,103 @@ interface Props {
   fpWaypointTrigger: number;
   onPointerLockChange?: (locked: boolean) => void;
   onCanvasReady?: (canvas: HTMLCanvasElement) => void;
+}
+
+// Start on the aisle side of row A so the first approach doesn't need a U-turn.
+function stagePose(rack: string | null, phase: number, pair: string | null) {
+  const coords = rack && RACK_COORDS[rack];
+  if (!coords) return {
+    position: new THREE.Vector3(7.6, 5.25, -5.7),
+    target: new THREE.Vector3(0, 1.05, 0),
+  };
+  const [x, , z] = coords;
+  const side = z > 0 ? -1 : 1;
+  const height = rack === "Rack-B1" || rack === "Rack-B2" ? 1.63 : 1.24;
+  const destination = pair ? RACK_COORDS[pair] : undefined;
+  if (destination) {
+    const [dx, , dz] = destination;
+    return {
+      position: new THREE.Vector3(5.45, phase === 4 ? 6.0 : 5.05, .92),
+      target: new THREE.Vector3(dx * .62, phase === 4 ? 1.62 : 2.15, dz * .69),
+    };
+  }
+  if (phase === 0 || phase === 4) {
+    return {
+      position: phase === 0
+        ? new THREE.Vector3(6.2, 4.5, side * 3.4)
+        : new THREE.Vector3(5.9, 5.3, side * 3.9),
+      target: new THREE.Vector3(x * (phase === 4 ? .55 : .8), 1.15, z * .72),
+    };
+  }
+  if (phase === 2) {
+    if (rack === "Rack-B2") {
+      return {
+        position: new THREE.Vector3(x + .60, 2.30, z + 3.18),
+        target: new THREE.Vector3(x + .25, 1.81, z + .5),
+      };
+    }
+    return {
+      position: new THREE.Vector3(x + 1.6, 1.87, z + side * 2.98),
+      target: new THREE.Vector3(x + side * .30, height, z + side * .5),
+    };
+  }
+  return {
+    position: phase === 3
+      ? new THREE.Vector3(x - .85, height + .40, z + side * 2.64)
+      : new THREE.Vector3(x + .4, height + .16, z + side * 3.22),
+    target: new THREE.Vector3(x, height, z + side * .5),
+  };
+}
+
+function stageMove(camera: THREE.Camera, rack: string | null, phase: number, pair: string | null) {
+  const from = camera.position.clone();
+  const { position: to, target } = stagePose(rack, phase, pair);
+  const distance = from.distanceTo(to);
+  const a = from.clone().lerp(to, .33);
+  const b = from.clone().lerp(to, .67);
+  // Descend outside the racks, then enter through the middle of the aisle doors.
+  const outside = from.y > 3 || to.y > 3;
+  if ((from.y > 3) !== (to.y > 3)) {
+    const entering = from.y > to.y;
+    const far = entering ? a : b;
+    const near = entering ? b : a;
+    const blend = THREE.MathUtils.smoothstep(distance, 3, 8);
+    far.lerp(new THREE.Vector3(7.2, 2.05, .85), blend);
+    near.lerp(new THREE.Vector3(3.4, 1.48, .3), blend);
+  }
+  const path = new THREE.CubicBezierCurve3(from, a, b, to);
+  const start = camera.getWorldDirection(new THREE.Vector3());
+  const initialAim = start.clone().multiplyScalar(Math.max(2.7, from.length())).add(from);
+  const end = target.clone().sub(to).normalize();
+  const yaw = Math.atan2(start.x, start.z);
+  const turn = Math.atan2(end.x, end.z) - yaw;
+  const shortest = Math.atan2(Math.sin(turn), Math.cos(turn));
+  const pitch = Math.asin(start.y);
+  const rise = Math.asin(end.y) - pitch;
+  const aim = new THREE.Vector3();
+  const duration = Math.min(1.18, .34 + distance * .081 + Math.abs(shortest) * .164);
+  let elapsed = 0;
+  return (delta: number, orbitTarget: THREE.Vector3) => {
+    // Bound long frames so a shader compile or a hidden tab doesn't skip the move.
+    elapsed += Math.min(delta, .08);
+    const t = Math.min(1, elapsed / duration);
+    const u = t * t * (3 - 2 * t);
+    path.getPoint(u, camera.position);
+    if (outside) {
+      // Keep the rack in view during a dolly, even when the camera is close.
+      aim.copy(initialAim).lerp(target, u);
+    } else {
+      // Turning between opposite rows: interpolate heading, never roll the horizon.
+      aim.setFromSphericalCoords(1, Math.PI / 2 - pitch - rise * u, yaw + shortest * u);
+      aim.add(camera.position);
+    }
+    // Keep orbit controls on the same sight line during a manual takeover.
+    const radius = THREE.MathUtils.lerp(Math.max(2.7, from.length()), to.distanceTo(target), u);
+    orbitTarget.copy(aim).sub(camera.position).setLength(radius).add(camera.position);
+    camera.lookAt(aim);
+    camera.updateMatrixWorld();
+    return t === 1;
+  };
 }
 
 function resolveCollision(nx: number, nz: number, ox: number, oz: number): [number, number] {
@@ -68,6 +169,10 @@ function exitLockSafe() {
 }
 
 export function CameraRig({
+  stageLocked = false,
+  stagePhase = -1,
+  stagePair = null,
+  recenter = 0,
   cameraMode,
   focusedRack,
   overviewPreset,
@@ -79,6 +184,24 @@ export function CameraRig({
 }: Props) {
   const { camera, gl } = useThree();
   const controlsRef = useRef<any>(null);
+  const move = useRef<ReturnType<typeof stageMove> | null>(null);
+  const staged = useRef(false);
+
+  useLayoutEffect(() => {
+    move.current = null;
+    if (stageLocked) {
+      if (!staged.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const { position, target } = stagePose(focusedRack, stagePhase, stagePair);
+        controlsRef.current?.target.copy(target);
+        camera.position.copy(position);
+        camera.lookAt(target);
+        camera.updateMatrixWorld();
+      } else {
+        move.current = stageMove(camera, focusedRack, stagePhase, stagePair);
+      }
+    }
+    staged.current = stageLocked;
+  }, [camera, stageLocked, focusedRack, stagePhase, stagePair, recenter]);
 
   // Overview state
   const ovTargetPos = useRef(new THREE.Vector3(8.8, 6.4, 9.2));
@@ -120,7 +243,7 @@ export function CameraRig({
 
   // Overview camera transitions
   useEffect(() => {
-    if (cameraMode !== "overview") return;
+    if (stageLocked || cameraMode !== "overview") return;
 
     if (focusedRack && RACK_COORDS[focusedRack]) {
       const [rx, , rz] = RACK_COORDS[focusedRack];
@@ -142,7 +265,7 @@ export function CameraRig({
       ovTargetLook.current.set(0, 0.85, 0);
     }
     ovAnimating.current = true;
-  }, [cameraMode, focusedRack, overviewPreset, presetTrigger]);
+  }, [cameraMode, focusedRack, overviewPreset, presetTrigger, stageLocked]);
 
   // First-Person waypoint or focusedRack transition
   useEffect(() => {
@@ -293,6 +416,11 @@ export function CameraRig({
   }, [cameraMode, camera, gl, onPointerLockChange]);
 
   useFrame((_, delta) => {
+    if (stageLocked) {
+      const orbit = controlsRef.current;
+      if (orbit && move.current?.(delta, orbit.target)) move.current = null;
+      return;
+    }
     if (cameraMode === "overview") {
       if (!ovAnimating.current) return;
       const step = Math.min(1, delta * 4.8);
@@ -383,9 +511,10 @@ export function CameraRig({
       enableZoom
       enableRotate
       maxPolarAngle={Math.PI / 2.05}
-      minDistance={2.2}
+      minDistance={stageLocked ? .85 : 2.2}
       maxDistance={34}
       onStart={() => {
+        move.current = null;
         ovAnimating.current = false;
       }}
     />
